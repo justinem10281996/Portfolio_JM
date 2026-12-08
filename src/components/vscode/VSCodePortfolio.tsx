@@ -16,6 +16,9 @@ import {
   Menu,
   RefreshCw,
   ChevronsDownUp,
+  Columns2,
+  MoreHorizontal,
+  X,
 } from "lucide-react";
 import "../../styles/vscode.css";
 import type { LbState, PFile, ProjectView } from "../../types/vscode";
@@ -420,8 +423,67 @@ export default function VSCodePortfolio() {
     return arr.length ? arr : ["welcome"];
   };
 
-  const [active, setActive] = useState<string>(initActive);
-  const [openTabs, setOpenTabs] = useState<string[]>(initTabs);
+  type PaneState = { tabs: string[]; active: string };
+  const initPanes = (): PaneState[] => {
+    const saved = load<any>("vs.panes", null);
+    if (Array.isArray(saved) && saved.length) {
+      const ps = saved.map((p: any) => {
+        const tabs = Array.isArray(p?.tabs) ? (p.tabs.filter(validId) as string[]) : [];
+        const a = validId(p?.active) ? p.active : (tabs[0] || initActive());
+        const tt = tabs.length ? tabs : [a];
+        return { tabs: tt, active: tt.includes(a) ? a : tt[0] } as PaneState;
+      }).filter((p: PaneState) => p.tabs.length > 0);
+      if (ps.length) return ps.slice(0, 3);
+    }
+    const a1 = initActive(); const t1 = initTabs();
+    const t2 = (load<unknown>("vs.tabs2", []) as any);
+    const a2 = load<string>("vs.active2", "welcome");
+    const splitOld = load<boolean>("vs.split", false);
+    const panesInit: PaneState[] = [{ tabs: t1.length ? t1 : [a1], active: t1.includes(a1) ? a1 : t1[0] }];
+    if (splitOld && Array.isArray(t2) && t2.filter(validId).length) {
+      const tt2 = t2.filter(validId) as string[];
+      panesInit.push({ tabs: tt2, active: validId(a2) && tt2.includes(a2) ? a2 : tt2[0] });
+    }
+    return panesInit;
+  };
+  const [panes, setPanes] = useState<PaneState[]>(initPanes);
+  const [focusedPane, setFocusedPane] = useState<1 | 2>(1);
+  const [splitPct, setSplitPct] = useState<number>(() => {
+    const v = load<number>("vs.splitPct", 50);
+    return typeof v === "number" && v >= 20 && v <= 80 ? v : 50;
+  });
+  const [editorMenu, setEditorMenu] = useState(false);
+  const splitDrag = useRef<{startX:number,startPct:number,wrapW:number}|null>(null);
+  const split = panes.length > 1;
+
+  const pane0 = panes[0] ?? {tabs:["welcome"],active:"welcome"};
+  const pane1 = panes[1] ?? {tabs:[],active:"welcome"};
+  const openTabs = pane0.tabs;
+  const active = pane0.active;
+  const openTabs2 = pane1.tabs;
+  const active2 = pane1.active;
+
+  const setOpenTabs = (up: string[] | ((p: string[]) => string[])) => {
+    setPanes((prev) => prev.map((p,i)=> i===0 ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
+  };
+  const setActive = (up: string | ((p: string) => string)) => {
+    setPanes((prev) => prev.map((p,i)=> i===0 ? { ...p, active: typeof up === 'function' ? (up as any)(p.active) : up } : p));
+  };
+  const setOpenTabs2 = (up: string[] | ((p: string[]) => string[])) => {
+    setPanes((prev) => prev.map((p,i)=> i===1 ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
+  };
+  const setActive2 = (up: string | ((p: string) => string)) => {
+    setPanes((prev) => prev.map((p,i)=> i===1 ? { ...p, active: typeof up === 'function' ? (up as any)(p.active) : up } : p));
+  };
+  const setSplit = (v: boolean | ((p:boolean)=>boolean)) => {
+    setPanes((prev) => {
+      const want = typeof v === "function" ? (v as any)(prev.length > 1) : v;
+      if (want && prev.length < 2) return [...prev, { tabs: [prev[0].active || prev[0].tabs[0] || "welcome"], active: prev[0].active || prev[0].tabs[0] || "welcome" }];
+      if (!want && prev.length > 1) return [prev[0]];
+      return prev;
+    });
+    if (!(typeof v === "function" ? false : v)) setFocusedPane(1);
+  };
   const [minimized, setMinimized] = useState(false);
   const [closed, setClosed] = useState(false);
   const [typed, setTyped] = useState("");
@@ -432,6 +494,13 @@ export default function VSCodePortfolio() {
   const [rootOpen, setRootOpen] = useState<boolean>(() => load("vs.root", true));
   const [outlineOpen, setOutlineOpen] = useState<boolean>(() => load("vs.outline", true));
   const [timelineOpen, setTimelineOpen] = useState<boolean>(() => load("vs.timeline", true));
+  const [showOpenEditors, setShowOpenEditors] = useState<boolean>(() => load("vs.showOpenEditors", false));
+  const [showFolders, setShowFolders] = useState<boolean>(() => load("vs.showFolders", true));
+  const [showOutline, setShowOutline] = useState<boolean>(() => load("vs.showOutline", true));
+  const [showTimeline, setShowTimeline] = useState<boolean>(() => load("vs.showTimeline", true));
+  const [showNpmScripts, setShowNpmScripts] = useState<boolean>(() => load("vs.showNpmScripts", false));
+  const [npmOpen, setNpmOpen] = useState<boolean>(() => load("vs.npmOpen", true));
+  const [explorerMenu, setExplorerMenu] = useState(false);
   const [dirs, setDirs] = useState<Record<string, boolean>>({});
   const [out, setOut] = useState<{ t: string; c?: string }[]>([{ t: "Welcome to Justine M. Hilario’s portfolio terminal.", c: "" }, { t: 'Type "help" to see commands, or "ls" to list files.', c: "cm" }]);
   const [termVal, setTermVal] = useState("");
@@ -445,7 +514,7 @@ export default function VSCodePortfolio() {
     return v === "problems" || v === "output" || v === "terminal" ? v : "terminal";
   });
   const [titleMenu, setTitleMenu] = useState<string | null>(null);
-  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number; pane: 1 | 2 } | null>(null);
   const [status, setStatus] = useState("Ready");
   const [isMax, setIsMax] = useState(true);
   const [eol, setEol] = useState<"LF" | "CRLF">(() => (load<string>("vs.eol", "LF") === "CRLF" ? "CRLF" : "LF"));
@@ -457,14 +526,44 @@ export default function VSCodePortfolio() {
   const histRef = useRef<string[]>([typeof window !== 'undefined' ? ((window.location.hash||'').slice(1) && FILES.some(f=>f.id===(window.location.hash||'').slice(1)) ? (window.location.hash||'').slice(1) : 'welcome') : 'welcome']);
   const histIdxRef = useRef(0);
   const termRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<string[]>(openTabs);
+  const tabs2Ref = useRef<string[]>(openTabs2);
+  const activeRef = useRef(active);
+  const active2Ref = useRef(active2);
+  const splitRef = useRef(split);
+  useEffect(() => { tabsRef.current = openTabs; }, [openTabs]);
+  useEffect(() => { tabs2Ref.current = openTabs2; }, [openTabs2]);
+  useEffect(() => { activeRef.current = active; }, [active]);
+  useEffect(() => { active2Ref.current = active2; }, [active2]);
+  useEffect(() => { splitRef.current = split; }, [split]);
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
+  const file2 = FILES.find((f) => f.id === active2) ?? file;
   const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
   const logoSrc = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
+  const focusedFile = focusedPane === 2 && split ? file2 : file;
+  const splitEditorRight = () => {
+    const current = active || openTabs[0] || "welcome";
+    setOpenTabs((prev) => (prev.includes(current) ? prev : [...prev, current]));
+    setOpenTabs2((prev) => (prev.length ? prev : [current]));
+    setActive2(current);
+    setSplit(true);
+    setFocusedPane(2);
+    pushStatus("Split editor right");
+  };
 
-  const go = useCallback((id: string, pushHist = true) => {
-    setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    setActive(id);
+  const go = useCallback((id: string, pushHist = true, pane?: 1 | 2) => {
+    const p = pane ?? (splitRef.current ? focusedPane : 1);
+    if (p === 2) {
+      setOpenTabs2((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setActive2(id);
+      setFocusedPane(2);
+      setSplit(true);
+    } else {
+      setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setActive(id);
+      setFocusedPane(1);
+    }
     if (pushHist) {
       const base = histRef.current.slice(0, histIdxRef.current + 1);
       if (base[base.length - 1] !== id) {
@@ -474,29 +573,43 @@ export default function VSCodePortfolio() {
       }
     }
     try { window.history.replaceState(null, "", "#" + id); } catch { /* ignore */ }
-  }, []);
+  }, [focusedPane]);
 
-  const closeTab = useCallback((id: string) => {
-    setOpenTabs((prev) => {
-      const next = prev.filter((x) => x !== id);
-      setActive((cur) => {
-        if (cur !== id) return cur;
-        const idx = prev.indexOf(id);
-        const fallback = next[idx] || next[idx - 1] || "";
-        if (fallback) {
-          try { window.history.replaceState(null, "", "#" + fallback); } catch {}
-        } else {
-          try { window.history.replaceState(null, "", window.location.pathname); } catch {}
-        }
-        return fallback;
-      });
+  const closeTab = useCallback((id: string, paneNo?: 1 | 2) => {
+    const p = paneNo ?? (splitRef.current ? focusedPane : 1);
+    const idxPane = p === 2 ? 1 : 0;
+    setPanes((prev) => {
+      const curPane = prev[idxPane];
+      if (!curPane) return prev;
+      const nextTabs = curPane.tabs.filter((x) => x !== id);
+      const i = curPane.tabs.indexOf(id);
+      const nextActive = curPane.active === id ? (nextTabs[i] || nextTabs[i - 1] || "") : curPane.active;
+      const next = [...prev];
+      if (nextTabs.length === 0) {
+        next.splice(idxPane, 1);
+        if (!next.length) next.push({ tabs: ["welcome"], active: "welcome" });
+        setFocusedPane(1);
+        return next;
+      }
+      next[idxPane] = { tabs: nextTabs, active: nextActive || nextTabs[0] };
       return next;
     });
-  }, []);
+  }, [focusedPane]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [active]);
+
+  useEffect(() => {
+    const onMouse = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest(".ea-wrap")) setEditorMenu(false);
+      if (!target?.closest(".tab-menu")) setTabMenu(null);
+      if (!target?.closest(".side-dots-wrap")) setExplorerMenu(false);
+    };
+    window.addEventListener("mousedown", onMouse);
+    return () => window.removeEventListener("mousedown", onMouse);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -506,11 +619,12 @@ export default function VSCodePortfolio() {
       if (mod && e.key === ",") { e.preventDefault(); setPicker("settings"); }
       if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); setSideOpen((v) => !v); }
       if (mod && e.key === "`") { e.preventDefault(); setCollapsed(false); setPanelTab("terminal"); }
-      if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); if (active) closeTab(active); }
+      if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); const pane = split ? focusedPane : 1; const a = pane===2 ? active2 : active; if (a) closeTab(a, pane); }
+      if (mod && e.key === "\\") { e.preventDefault(); splitEditorRight(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, closeTab]);
+  }, [active, active2, closeTab, focusedPane, split]);
 
   useEffect(() => {
     const hide = () => {
@@ -533,6 +647,10 @@ export default function VSCodePortfolio() {
     const mode = theme[1] === "light themes" ? "light" : "dark";
     document.documentElement.style.colorScheme = mode;
     document.documentElement.setAttribute("data-theme", mode);
+    document.documentElement.classList.toggle("dark", mode === "dark");
+    document.documentElement.classList.toggle("light", mode === "light");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", t[0] || (mode === "dark" ? "#1f1f1f" : "#ffffff"));
     try {
       localStorage.setItem("thI", String(themeIndex));
     } catch {
@@ -553,6 +671,8 @@ export default function VSCodePortfolio() {
 
   useEffect(() => { try { localStorage.setItem("vs.active", JSON.stringify(active)); } catch {} }, [active]);
   useEffect(() => { try { localStorage.setItem("vs.tabs", JSON.stringify(openTabs)); } catch {} }, [openTabs]);
+  useEffect(() => { try { localStorage.setItem("vs.active2", JSON.stringify(active2)); } catch {} }, [active2]);
+  useEffect(() => { try { localStorage.setItem("vs.tabs2", JSON.stringify(openTabs2)); } catch {} }, [openTabs2]);
   useEffect(() => { try { localStorage.setItem("vs.side", JSON.stringify(sideOpen)); } catch {} }, [sideOpen]);
   useEffect(() => { try { localStorage.setItem("vs.col", JSON.stringify(collapsed)); } catch {} }, [collapsed]);
   useEffect(() => { try { localStorage.setItem("vs.nav", JSON.stringify(showNav)); } catch {} }, [showNav]);
@@ -563,6 +683,21 @@ export default function VSCodePortfolio() {
   useEffect(() => { try { localStorage.setItem("vs.root", JSON.stringify(rootOpen)); } catch {} }, [rootOpen]);
   useEffect(() => { try { localStorage.setItem("vs.outline", JSON.stringify(outlineOpen)); } catch {} }, [outlineOpen]);
   useEffect(() => { try { localStorage.setItem("vs.timeline", JSON.stringify(timelineOpen)); } catch {} }, [timelineOpen]);
+  useEffect(() => { try { localStorage.setItem("vs.showOpenEditors", JSON.stringify(showOpenEditors)); } catch {} }, [showOpenEditors]);
+  useEffect(() => { try { localStorage.setItem("vs.showFolders", JSON.stringify(showFolders)); } catch {} }, [showFolders]);
+  useEffect(() => { try { localStorage.setItem("vs.showOutline", JSON.stringify(showOutline)); } catch {} }, [showOutline]);
+  useEffect(() => { try { localStorage.setItem("vs.showTimeline", JSON.stringify(showTimeline)); } catch {} }, [showTimeline]);
+  useEffect(() => { try { localStorage.setItem("vs.showNpmScripts", JSON.stringify(showNpmScripts)); } catch {} }, [showNpmScripts]);
+  useEffect(() => { try { localStorage.setItem("vs.npmOpen", JSON.stringify(npmOpen)); } catch {} }, [npmOpen]);
+  useEffect(() => { try { localStorage.setItem("vs.split", JSON.stringify(split)); } catch {} }, [split]);
+  useEffect(() => { try { localStorage.setItem("vs.splitPct", JSON.stringify(splitPct)); } catch {} }, [splitPct]);
+  useEffect(() => { try { localStorage.setItem("vs.panes", JSON.stringify(panes)); } catch {} }, [panes]);
+  useEffect(() => {
+    if (split && openTabs2.length === 0) {
+      setOpenTabs2([active || "welcome"]);
+      setActive2(active || "welcome");
+    }
+  }, [split, openTabs2, active]);
 
   // Typing tagline
   useEffect(() => {
@@ -822,7 +957,7 @@ export default function VSCodePortfolio() {
     setOut((prev) => [...prev, ...next]);
   };
 
-  const cells = [];
+  const cells: JSX.Element[] = [];
   for (let c = 0; c < 58; c++) {
     for (let r = 0; r < 7; r++) {
       cells.push(
@@ -849,6 +984,7 @@ export default function VSCodePortfolio() {
     setShowMenuBar(false);
     setPanelTab("terminal");
     setEol("LF");
+    try { ["thI","icI","vs.active","vs.active2","vs.split","vs.tabs","vs.tabs2","vs.side","vs.col","vs.nav","vs.menubar","vs.root","vs.outline","vs.timeline","vs.panelTab","vs.eol","vs.spaces"].forEach((k)=>localStorage.removeItem(k)); } catch {}
     setSpaces(2);
     try {
       ["thI","icI","vs.active","vs.tabs","vs.side","vs.col","vs.nav","vs.menubar","vs.root","vs.outline","vs.timeline","vs.panelTab","vs.eol","vs.spaces"].forEach((k)=>localStorage.removeItem(k));
@@ -884,8 +1020,8 @@ export default function VSCodePortfolio() {
     ["Open GitHub Log", "File", () => go("github")],
     ["Open About", "File", () => go("about")],
     ["Open Contact", "File", () => go("contact")],
-    ["Close Active Editor", "File", () => { if (active) closeTab(active); }],
-    ["Close All Editors", "File", () => { setOpenTabs([]); setActive(""); pushStatus("All editors closed"); }],
+    ["Close Active Editor", "File", () => { const p = split?focusedPane:1; const id = p===2?active2:active; if (id) closeTab(id,p); }],
+    ["Close All Editors", "File", () => { closeAllTabs(split?focusedPane:1); }],
     ["Toggle Primary Side Bar", "View", () => setSideOpen((v) => !v)],
     ["Toggle Panel", "View", () => setCollapsed((v) => !v)],
     ["Toggle Navigation Arrows", "View", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
@@ -921,26 +1057,46 @@ export default function VSCodePortfolio() {
     ["Export Profile...", "Profiles", () => { window.open(SOCIALS.resume, "_blank"); setPicker(null); }],
   ];
 
-  const closeOthers = (id: string) => {
-    setOpenTabs((prev) => (prev.includes(id) ? [id] : prev));
-    go(id);
+  const closeOtherTabs = (id: string, pane: 1|2 = (split?focusedPane:1)) => {
+    if (pane === 2) { setOpenTabs2((prev)=> prev.includes(id)?[id]:prev); setActive2(id); }
+    else { setOpenTabs((prev)=> prev.includes(id)?[id]:prev); setActive(id); }
     pushStatus("Closed other tabs");
   };
-  const closeRight = (id: string) => {
-    setOpenTabs((prev) => {
+  const closeTabsToRight = (id: string, pane: 1|2 = (split?focusedPane:1)) => {
+    const fn = (prev: string[], cur: string, setCur:(v:string)=>void) => {
       const i = prev.indexOf(id);
       if (i === -1) return prev;
       const next = prev.slice(0, i + 1);
-      if (!next.includes(active)) setActive(id);
+      if (!next.includes(cur)) setCur(id);
       return next;
-    });
+    };
+    if (pane === 2) setOpenTabs2((prev)=>fn(prev, active2, setActive2)); else setOpenTabs((prev)=>fn(prev, active, setActive));
     pushStatus("Closed tabs to the right");
   };
-  const closeAllTabs = () => { setOpenTabs([]); setActive(""); pushStatus("All editors closed"); };
+  const closeAllTabs = (pane: 1|2 = (split?focusedPane:1)) => {
+    if (pane === 2) {
+      setOpenTabs2([]); setActive2(""); setSplit(false); setFocusedPane(1);
+    } else {
+      if (splitRef.current) {
+        const rightTabs = tabs2Ref.current;
+        const rightActive = active2Ref.current || rightTabs[0] || "";
+        setOpenTabs(rightTabs.length ? rightTabs : []);
+        setActive(rightActive);
+        setOpenTabs2([]);
+        setActive2("");
+        setSplit(false);
+      } else {
+        setOpenTabs([]);
+        setActive("");
+      }
+      setFocusedPane(1);
+    }
+    pushStatus("All editors closed");
+  };
 
   const windowCard = (title: string, subtitle: string) => (
     <div className="win-closed border-none">
-      <div className="closed-card">
+      <div className="closed-card border-none">
         <img src={logoSrc} alt="JMH" className="closed-logo" />
         <h2 className="closed-title">Justine M. Hilario</h2>
         <p className="closed-sub">{subtitle}</p>
@@ -963,7 +1119,7 @@ export default function VSCodePortfolio() {
           {showMenuBar && (
             <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
               {[
-                ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => active && closeTab(active)], ["Close All Editors", () => { setOpenTabs([]); setActive(""); }], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
+                ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => { const p = split?focusedPane:1; const id = p===2?active2:active; if(id) closeTab(id,p); }], ["Close All Editors", () => closeAllTabs(split?focusedPane:1)], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
                 ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
                 ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
                 ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Toggle Menu Bar", () => setShowMenuBar((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
@@ -1070,8 +1226,7 @@ export default function VSCodePortfolio() {
             <div className="sep" />
             <div onClick={() => { setPicker("profiles"); setMenu(false); }}>Profiles</div>
             <div onClick={() => { setPicker("settings"); setMenu(false); }}>Settings</div>
-            <div onClick={() => { setPicker("theme"); setMenu(false); }}>Themes</div>
-            <div className="sep" />
+ 
             <div onClick={() => { setPicker("theme"); setMenu(false); }}>Color Theme</div>
             <div onClick={() => { setPicker("icons"); setMenu(false); }}>File Icon Theme</div>
             <div className="sep" />
@@ -1083,9 +1238,34 @@ export default function VSCodePortfolio() {
       <aside className="side">
         <div className="side-head">
           <h6>Explorer</h6>
-          <span className="side-dots" aria-hidden="true">···</span>
+          <div className="side-dots-wrap">
+            <button className="side-dots-btn" aria-label="Views and More Actions..." title="Views and More Actions..." onClick={() => setExplorerMenu((v)=>!v)}>···</button>
+            {explorerMenu && (
+              <div className="ea-menu explorer-menu" role="menu">
+                <button onClick={() => setShowOpenEditors((v)=>!v)}><span className="menu-check">{showOpenEditors ? "✓" : ""}</span>Open Editors</button>
+                <button className="menu-disabled" disabled><span className="menu-check">✓</span>Folders</button>
+                <button onClick={() => setShowOutline((v)=>!v)}><span className="menu-check">{showOutline ? "✓" : ""}</span>Outline</button>
+                <button onClick={() => setShowTimeline((v)=>!v)}><span className="menu-check">{showTimeline ? "✓" : ""}</span>Timeline</button>
+                <button onClick={() => setShowNpmScripts((v)=>!v)}><span className="menu-check">{showNpmScripts ? "✓" : ""}</span>NPM Scripts</button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="tree">
+          {showOpenEditors && (
+            <div className="open-editors">
+              <div className="outline-head"><span className="outline-left"><span className="outline-title">OPEN EDITORS</span></span></div>
+              <div className="open-editors-list">
+                {Array.from(new Set([...openTabs, ...(split ? openTabs2 : [])])).map((id) => {
+                  const f = FILES.find((x)=>x.id===id); if(!f) return null;
+                  const pane = split && openTabs2.includes(id) && !openTabs.includes(id) ? 2 : 1;
+                  return <button key={"oe-"+id} className="f oe-item" onClick={() => go(f.id,true,pane)}><FileIcon f={f} />{f.n}</button>;
+                })}
+              </div>
+            </div>
+          )}
+          {showFolders && (
+          <>
           <div className="root" onClick={() => setRootOpen((v) => !v)} role="button" tabIndex={0} aria-expanded={rootOpen}>
             <Icon d={PATHS.chev} cls={"s ch" + (rootOpen ? "" : " cl")} />
             <span className="root-name">JUSTINE-PORTFOLIO</span>
@@ -1114,7 +1294,7 @@ export default function VSCodePortfolio() {
                 {FILES.filter((f) => f.d === d).map((f) => (
                   <button
                     key={f.id}
-                    className={"f" + (active === f.id && openTabs.includes(f.id) ? " on" : "")}
+                    className={"f" + (((split && focusedPane===2 ? active2 : active) === f.id) ? " on" : "")}
                     onClick={() => go(f.id)}
                   >
                     <FileIcon f={f} />
@@ -1124,8 +1304,12 @@ export default function VSCodePortfolio() {
               </div>
             </div>
           ))}
+          </>
+          )}
         </div>
         <div className="outline">
+          {showOutline && (
+          <>
           <button className="outline-head" onClick={() => setOutlineOpen((v)=>!v)} aria-expanded={outlineOpen}>
             <span className="outline-left"><ChevronDown size={14} strokeWidth={1.6} className={"ol-chev" + (outlineOpen ? "" : " cl")} /><span className="outline-title">OUTLINE</span></span>
           </button>
@@ -1155,6 +1339,10 @@ export default function VSCodePortfolio() {
               })()}
             </div>
           )}
+          </>
+          )}
+          {showTimeline && (
+          <>
           <button className="outline-head timeline-head" onClick={() => setTimelineOpen((v)=>!v)} aria-expanded={timelineOpen}>
             <span className="outline-left"><ChevronDown size={14} strokeWidth={1.6} className={"ol-chev" + (timelineOpen ? "" : " cl")} /><span className="outline-title">TIMELINE</span></span>
           </button>
@@ -1188,37 +1376,80 @@ export default function VSCodePortfolio() {
               </a>
             </div>
           )}
+          </>
+          )}
+          {showNpmScripts && (
+            <div className="npm-scripts">
+              <button className="outline-head" onClick={() => setNpmOpen((v)=>!v)}><span className="outline-left"><ChevronDown size={14} strokeWidth={1.6} className={"ol-chev" + (npmOpen ? "" : " cl")} /><span className="outline-title">NPM SCRIPTS</span></span></button>
+              {npmOpen && (
+              <div className="npm-list">
+                {[
+                  ["start","react-scripts start"],
+                  ["build","react-scripts build"],
+                  ["test","react-scripts test"],
+                ].map(([name, cmd]) => (
+                  <button key={name} className="npm-item" onClick={() => { setCollapsed(false); setPanelTab("terminal"); setOut((o)=>[...o,{t:`$ npm run ${name}`, c:"cm"},{t:`> portfolio@0.1.0 ${name}`},{t:`> ${cmd}`},{t:`(script reference)`, c:"cm"}]); pushStatus(`npm run ${name}`); }}>
+                    <span className="npm-name">{name}</span>
+                    <span className="npm-cmd">{cmd}</span>
+                  </button>
+                ))}
+              </div>
+              )}
+            </div>
+          )}
         </div>
       </aside>
 
       <div className="main">
-        <div className="tabs">
-          {openTabs.map((id) => {
-            const f = FILES.find((x) => x.id === id);
-            if (!f) return null;
-            return (
-              <button
-                key={f.id}
-                className={"tab" + (active === f.id ? " on" : "")}
-                onClick={() => go(f.id)}
-                onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id); } }}
-                onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY }); }}
-                title={f.n}
-              >
-                <FileIcon f={f} />
-                <span className="tab-name">{f.n}</span>
-                <span
-                  className="x"
-                  role="button"
-                  aria-label={`Close ${f.n}`}
-                  title="Close (Ctrl+W)"
-                  onClick={(e) => { e.stopPropagation(); closeTab(f.id); }}
+        {!split && (
+        <>
+        <div className="tabs-row">
+          <div className="tabs">
+            {openTabs.map((id) => {
+              const f = FILES.find((x) => x.id === id);
+              if (!f) return null;
+              return (
+                <button
+                  key={f.id}
+                  className={"tab" + (active === f.id ? " on" : "")}
+                  onClick={() => { setFocusedPane(1); go(f.id, true, 1); }}
+                  onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, 1); } }}
+                  onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: 1 }); }}
+                  title={f.n}
                 >
-                  ×
-                </span>
+                  <FileIcon f={f} />
+                  <span className="tab-name">{f.n}</span>
+                  <span
+                    className="x"
+                    role="button"
+                    aria-label={`Close ${f.n}`}
+                    title="Close (Ctrl+W)"
+                    onClick={(e) => { e.stopPropagation(); closeTab(f.id, 1); }}
+                  >
+                    ×
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="editor-actions">
+            <button className="ea-btn" title="Split Editor Right" aria-label="Split Editor Right" onClick={splitEditorRight}>
+              <Columns2 size={16} strokeWidth={1.6} />
+            </button>
+            <div className="ea-wrap">
+              <button className="ea-btn" title="More Actions..." aria-label="More Actions" aria-expanded={editorMenu} onClick={() => setEditorMenu((v) => !v)}>
+                <MoreHorizontal size={16} strokeWidth={1.6} />
               </button>
-            );
-          })}
+              {editorMenu && (
+                <div className="ea-menu" role="menu">
+                  <button onClick={() => { splitEditorRight(); setEditorMenu(false); }}>Split Editor Right</button>
+                  <button onClick={() => { setSplit(false); setFocusedPane(1); setEditorMenu(false); pushStatus("Closed split editor"); }}>Close Split Editor</button>
+                  <button onClick={() => { closeAllTabs(1); setEditorMenu(false); }}>Close All Editors</button>
+                  <button onClick={() => { const keep = active; if(keep) closeOtherTabs(keep, 1); setEditorMenu(false); }}>Close Other Editors</button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
         <div className="crumb">
           {openTabs.includes(active) ? (
@@ -1227,12 +1458,79 @@ export default function VSCodePortfolio() {
             <span className="cm">justine-portfolio</span>
           )}
         </div>
+        </>
+        )}
 
-        <div className="scroll" ref={scrollRef}>
+        <div className={split ? "editor-split" : "editor-single"} style={split ? ({gridTemplateColumns: `${splitPct}% 4px ${100 - splitPct}%`} as CSSProperties) : undefined}>
+        {(() => {
+          const renderPanes = split ? [
+            { no: 1 as const, paneIndex: 0, tabs: openTabs, aid: active, afile: file },
+            { no: 2 as const, paneIndex: 1, tabs: openTabs2, aid: active2, afile: file2 },
+          ] : [
+            { no: 1 as const, paneIndex: 0, tabs: openTabs, aid: active, afile: file },
+          ];
+          const out: JSX.Element[] = [];
+          renderPanes.forEach((p, idx) => {
+          const paneActive = p.tabs.includes(p.aid) ? p.aid : (p.tabs[0] || "");
+          const paneFile = FILES.find((x)=>x.id===paneActive) ?? p.afile;
+          out.push(
+        <div key={p.no} className={"editor-pane" + ((focusedPane===p.no) ? " focused" : "")} onMouseDown={() => setFocusedPane(p.no)}>
+        {split && (
+          <>
+          <div className="tabs-row pane-tabs-row">
+            <div className="tabs pane-tabs">
+              {p.tabs.map((id) => {
+                const f = FILES.find((x) => x.id === id);
+                if (!f) return null;
+                return (
+                  <button
+                    key={f.id}
+                    className={"tab" + (paneActive === f.id ? " on" : "")}
+                    onClick={() => go(f.id, true, p.no)}
+                    onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, p.no); } }}
+                    onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: p.no }); }}
+                    title={f.n}
+                  >
+                    <FileIcon f={f} />
+                    <span className="tab-name">{f.n}</span>
+                    <span className="x" role="button" aria-label={`Close ${f.n}`} title="Close" onClick={(e) => { e.stopPropagation(); closeTab(f.id, p.no); }}>×</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="editor-actions">
+              <button className="ea-btn" title="Split Editor Right" aria-label="Split Editor Right" onClick={splitEditorRight}>
+                <Columns2 size={16} strokeWidth={1.6} />
+              </button>
+              <div className="ea-wrap">
+                <button className="ea-btn" title="More Actions..." aria-label="More Actions" aria-expanded={editorMenu && focusedPane===p.no} onClick={() => { setFocusedPane(p.no); setEditorMenu((v) => focusedPane===p.no ? !v : true); }}>
+                  <MoreHorizontal size={16} strokeWidth={1.6} />
+                </button>
+                {editorMenu && focusedPane===p.no && (
+                  <div className="ea-menu" role="menu">
+                    <button onClick={() => { splitEditorRight(); setEditorMenu(false); }}>Split Editor Right</button>
+                    <button onClick={() => { setSplit(false); setFocusedPane(1); setEditorMenu(false); pushStatus("Closed split editor"); }}>Close Split Editor</button>
+                    <button onClick={() => { closeAllTabs(p.no); setEditorMenu(false); }}>Close All Editors</button>
+                    <button onClick={() => { const keep = paneActive; if(keep) closeOtherTabs(keep, p.no); setEditorMenu(false); }}>Close Other Editors</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="crumb pane-crumb">
+            {p.tabs.includes(paneActive) ? (
+              <>justine-portfolio &rsaquo; {paneFile.d} &rsaquo; <FileIcon f={paneFile} /><span className="crumb-file">{paneFile.n}</span></>
+            ) : (
+              <span className="cm">justine-portfolio</span>
+            )}
+          </div>
+          </>
+        )}
+        <div className="scroll" ref={p.no===1 ? scrollRef : undefined} style={{minHeight:0}}>
           <div className="wrap">
             <div className="gut">{GUT}</div>
 
-            {openTabs.length === 0 && (
+            {(p.tabs.length === 0) && (
               <section className="pane on empty-pane">
                 <div className="empty-editor">
                   <div className="empty-watermark">JMH</div>
@@ -1243,7 +1541,7 @@ export default function VSCodePortfolio() {
               </section>
             )}
             {/* WELCOME */}
-            <section className={"pane" + (active === "welcome" && openTabs.includes("welcome") ? " on" : "")} id="welcome">
+            <section className={"pane" + (paneActive === "welcome" && p.tabs.includes("welcome") ? " on" : "")} id="welcome">
               <div className="welcome-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL + "/assets/justinem/background.jpg"})` }} aria-hidden="true" />
               <div className="hero welcome-hero">
                 <div>
@@ -1254,18 +1552,17 @@ export default function VSCodePortfolio() {
                   </div>
                   <div className="cm mt">{"// Hello, World! I’m"}</div>
                   <div className="name name-with-mark">
-                    <span className="name-text">Justine <span>M. Hilario</span></span>
-                    <img className="jmh-mark" src={logoSrc} alt="JMH" />
+                    <span className="name-text">Justine M. Hilario</span>
                   </div>
                   <div className="tp">
-                    &lt;<span>{typed}</span>
+                    &lt;<span><b>{typed}</b></span>
                     <i className="caret" />
                     /&gt;
                   </div>
                   <p className="lead">
-                    Full Stack Developer with 3+ years of hands-on experience in building and maintaining scalable
+                    <b>Full Stack Developer with 3+ years of hands-on experience in building and maintaining scalable
                     web applications using React, TypeScript, Laravel, and MySQL. Experienced in end-to-end system development, collaborating with teams and delivering internal and client-facing business systems.
-                    Focused on clean code, performance and continuous learning.
+                    Focused on clean code, performance and continuous learning.</b>
                   </p>
                   <div className="stats">
                     <div className="st">
@@ -1304,7 +1601,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* PROJECTS */}
-            <section className={"pane" + (active === "projects" && openTabs.includes("projects") ? " on" : "")} id="projects">
+            <section className={"pane" + (paneActive === "projects" && p.tabs.includes("projects") ? " on" : "")} id="projects">
               <ProjectsPane
                 projects={MAIN_PROJECTS}
                 title="projects"
@@ -1316,7 +1613,7 @@ export default function VSCodePortfolio() {
 
             {/* SUPPORTIVE */}
             <section
-              className={"pane" + (active === "supportive" && openTabs.includes("supportive") ? " on" : "")}
+              className={"pane" + (paneActive === "supportive" && p.tabs.includes("supportive") ? " on" : "")}
               id="supportive"
             >
               <ProjectsPane
@@ -1329,7 +1626,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* TECH */}
-            <section className={"pane tech" + (active === "tech" && openTabs.includes("tech") ? " on" : "")} id="tech">
+            <section className={"pane tech" + (paneActive === "tech" && p.tabs.includes("tech") ? " on" : "")} id="tech">
               <div className="head">
                 <div>
                   <div className="cm">
@@ -1377,7 +1674,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* GITHUB */}
-            <section className={"pane" + (active === "github" && openTabs.includes("github") ? " on" : "")} id="github">
+            <section className={"pane" + (paneActive === "github" && p.tabs.includes("github") ? " on" : "")} id="github">
               <div className="head">
                 <div className="gh">
                   <div className="ghi">
@@ -1469,7 +1766,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* ABOUT */}
-            <section className={"pane md" + (active === "about" && openTabs.includes("about") ? " on" : "")} id="about">
+            <section className={"pane md" + (paneActive === "about" && p.tabs.includes("about") ? " on" : "")} id="about">
               <h1># About me</h1>
               <div className="q">
                 Full Stack Developer from Bulacan, Philippines, building internal and client-facing
@@ -1592,7 +1889,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* CONTACT */}
-            <section className={"pane" + (active === "contact" && openTabs.includes("contact") ? " on" : "")} id="contact">
+            <section className={"pane" + (paneActive === "contact" && p.tabs.includes("contact") ? " on" : "")} id="contact">
               <div className="cm">
                 #!/usr/bin/env bash
                 <br /># Let’s build something together.
@@ -1665,6 +1962,41 @@ export default function VSCodePortfolio() {
               </a>
             </section>
           </div>
+        </div>
+        </div>
+          );
+          if (split && idx === 0) {
+            out.push(
+              <div
+                key="sash"
+                className="split-sash"
+                title="Drag to resize. Double-click to reset."
+                onMouseDown={(e) => {
+                  const wrap = (e.currentTarget.parentElement as HTMLDivElement | null);
+                  if (!wrap) return;
+                  splitDrag.current = { startX: e.clientX, startPct: splitPct, wrapW: wrap.getBoundingClientRect().width || 1 };
+                  const onMove = (ev: MouseEvent) => {
+                    if (!splitDrag.current) return;
+                    const dx = ev.clientX - splitDrag.current.startX;
+                    const next = (splitDrag.current as any).startPct + (dx / splitDrag.current.wrapW) * 100;
+                    setSplitPct(Math.min(80, Math.max(20, next)));
+                  };
+                  const onUp = () => {
+                    splitDrag.current = null;
+                    window.removeEventListener("mousemove", onMove);
+                    window.removeEventListener("mouseup", onUp);
+                  };
+                  window.addEventListener("mousemove", onMove);
+                  window.addEventListener("mouseup", onUp);
+                  e.preventDefault();
+                }}
+                onDoubleClick={() => setSplitPct(50)}
+              />
+            );
+          }
+          });
+          return out;
+        })()}
         </div>
       </div>
 
@@ -1784,10 +2116,10 @@ export default function VSCodePortfolio() {
         <>
           <div style={{ position: "fixed", inset: 0, zIndex: 69 }} onMouseDown={() => setTabMenu(null)} onContextMenu={(e)=>{e.preventDefault(); setTabMenu(null);}} />
           <div className="cmenu on" style={{ left: tabMenu.x, top: tabMenu.y, zIndex: 70, minWidth: 220 }}>
-            <div onClick={() => { closeTab(tabMenu.id); setTabMenu(null); }}>Close</div>
-            <div onClick={() => { closeOthers(tabMenu.id); setTabMenu(null); }}>Close Others</div>
-            <div onClick={() => { closeRight(tabMenu.id); setTabMenu(null); }}>Close to the Right</div>
-            <div onClick={() => { closeAllTabs(); setTabMenu(null); }}>Close All</div>
+            <div onClick={() => { closeTab(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close</div>
+            <div onClick={() => { closeOtherTabs(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close Others</div>
+            <div onClick={() => { closeTabsToRight(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close to the Right</div>
+            <div onClick={() => { closeAllTabs(tabMenu.pane); setTabMenu(null); }}>Close All</div>
             <div className="sep" />
             <div onClick={() => { const f = FILES.find(x=>x.id===tabMenu.id); if(f) navigator.clipboard?.writeText(f.n); pushStatus("Copied file name"); setTabMenu(null); }}>Copy File Name</div>
           </div>

@@ -16,7 +16,7 @@
       @keyframes bootLogo{0%,100%{opacity:.72;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}
       #boot-logo{animation:bootLogo 1.8s ease-in-out infinite;transform-origin:center}
       #boot-tx{animation:bootPulse 1.2s ease-in-out infinite}
-      #boot-dots span{animation:bootDot 1.2s infinite;display:inline-block}
+      #boot-dots span{animation:bootDot 1.2s infinite;display:inline-block;opacity:.2;margin:0 2px}
       #boot-dots span:nth-child(2){animation-delay:.2s}
       #boot-dots span:nth-child(3){animation-delay:.4s}
     </style>
@@ -28,58 +28,58 @@
         try {
           var keys = ["bg","bg2","card","line","tx","hi","tx2","mut","dim","acc","accfg","foot","footfg","out","orb","orbl"];
           var themes = {
-            0:["#050505","#141414","#0a0a0a","#1c1c1c","#f2f2f2","#ffffff","#b0b0b0","#8b8b8b","#444444","#ffffff","#000000","#f5f5f5","#111111","#141414","#dadada","#8a8a8a"],
-            1:["#272822","#1e1f1c","#2d2e27","#3e3d32","#f8f8f2","#ffffff","#cfcfc2","#75715e","#5a5848","#a6e22e","#272822","#a6e22e","#272822","#1a1a16","#a6e22e","#75715e"],
-            2:["#282a36","#21222c","#2b2d3a","#44475a","#f8f8f2","#ffffff","#c8c8d8","#6272a4","#4a4e66","#bd93f9","#282a36","#bd93f9","#282a36","#1b1c24","#bd93f9","#6272a4"],
-            3:["#002b36","#00212b","#073642","#0e4755","#93a1a1","#eee8d5","#839496","#657b83","#3d5a63","#2aa198","#002b36","#2aa198","#002b36","#001a21","#2aa198","#586e75"],
-            4:["#0d1117","#161b22","#0f141b","#30363d","#c9d1d9","#ffffff","#a8b3bf","#8b949e","#484f58","#58a6ff","#0d1117","#1f6feb","#ffffff","#010409","#58a6ff","#8b949e"],
-            5:["#011627","#01111d","#0b2942","#122d42","#d6deeb","#ffffff","#a9b6c8","#637777","#3b5566","#82aaff","#011627","#82aaff","#011627","#010b14","#c792ea","#5f7e97"],
-            6:["#ffffff","#f0f0f0","#f7f7f7","#e0e0e0","#1f1f1f","#000000","#444444","#6e6e6e","#bbbbbb","#111111","#ffffff","#005fb8","#ffffff","#e8e8e8","#555555","#888888"],
-            7:["#fdf6e3","#eee8d5","#f5efdc","#e4ddc8","#586e75","#073642","#657b83","#93a1a1","#c9c2ac","#268bd2","#fdf6e3","#268bd2","#fdf6e3","#e9e2cb","#268bd2","#93a1a1"]
+            0:["#1f1f1f","#181818","#1f1f1f","#2b2b2b","#cccccc","#ffffff","#9d9d9d","#868686","#5a5a5a","#0078d4","#ffffff","#181818","#cccccc","#0e0e0e","#d0d0d0","#7a7a7a"],
+            1:["#1e1e1e","#252526","#252526","#3c3c3c","#d4d4d4","#ffffff","#bbbbbb","#858585","#5a5a5a","#007acc","#ffffff","#007acc","#ffffff","#141414","#cfcfcf","#808080"],
+            2:["#282c34","#21252b","#2c313a","#3e4451","#abb2bf","#e6e6e6","#9da5b4","#7f848e","#4b5263","#61afef","#282c34","#21252b","#9da5b4","#1b1f23","#abb2bf","#5c6370"],
+            3:["#0d1117","#010409","#161b22","#30363d","#e6edf3","#ffffff","#8d96a0","#7d8590","#484f58","#2f81f7","#ffffff","#010409","#e6edf3","#010409","#b1bac4","#6e7681"],
+            4:["#272822","#1e1f1c","#2d2e27","#3e3d32","#f8f8f2","#ffffff","#cfcfc2","#75715e","#5a5848","#a6e22e","#272822","#1e1f1c","#f8f8f2","#1a1a16","#a6e22e","#75715e"],
+            5:["#282a36","#21222c","#343746","#44475a","#f8f8f2","#ffffff","#cfcfe1","#6272a4","#4d5169","#bd93f9","#282a36","#191a21","#f8f8f2","#191a21","#bd93f9","#6272a4"],
+            6:["#011627","#01111d","#0b2942","#1d3b53","#d6deeb","#ffffff","#a9b6c8","#7e97ac","#3b5566","#82aaff","#011627","#01111d","#d6deeb","#010b14","#c792ea","#7e97ac"],
+            7:["#002b36","#00212b","#073642","#0e4755","#93a1a1","#eee8d5","#839496","#657b83","#3d5a63","#2aa198","#002b36","#00212b","#93a1a1","#001a21","#2aa198","#586e75"],
+            8:["#ffffff","#f8f8f8","#ffffff","#e5e5e5","#3b3b3b","#1f1f1f","#616161","#6e6e6e","#a8a8a8","#005fb8","#ffffff","#f8f8f8","#3b3b3b","#ececec","#616161","#8a8a8a"],
+            9:["#ffffff","#f3f3f3","#ffffff","#e5e5e5","#333333","#000000","#616161","#6e6e6e","#b0b0b0","#007acc","#ffffff","#007acc","#ffffff","#dddddd","#666666","#999999"],
+            10:["#fdf6e3","#eee8d5","#f5efdc","#e4ddc8","#586e75","#073642","#657b83","#93a1a1","#c9c2ac","#268bd2","#fdf6e3","#eee8d5","#586e75","#e9e2cb","#268bd2","#93a1a1"]
           };
+          var light = {8:1,9:1,10:1};
           var th = localStorage.getItem('thI');
           var idx = 0;
           if (th !== null) { var n = parseInt(th, 10); if (themes[n]) idx = n; }
-          var isDark = !(idx === 6 || idx === 7);
+          var isDark = !light[idx];
           var t = themes[idx] || themes[0];
           var el = document.documentElement;
           for (var i = 0; i < keys.length; i++) el.style.setProperty('--' + keys[i], t[i]);
           el.classList.toggle('dark', isDark);
           el.classList.toggle('light', !isDark);
           el.style.colorScheme = isDark ? 'dark' : 'light';
+          el.setAttribute('data-theme', isDark ? 'dark' : 'light');
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#000000' : '#ffffff');
+          if (meta) meta.setAttribute('content', t[0]);
+          window.__bootTheme = { bg: t[0], tx: t[4], mut: t[7], logo: isDark ? '%PUBLIC_URL%/jmh-logo-light.png' : '%PUBLIC_URL%/jmh-logo.png' };
         } catch (e) {}
       })();
     </script>
   </head>
-  <body style="margin:0;background:#050505">
+  <body style="margin:0;background:#1f1f1f">
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="boot" style="position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050505;color:#f2f2f2;font-family:ui-monospace,Menlo,monospace;transition:opacity .4s ease;opacity:1">
+    <div id="boot" style="position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#1f1f1f;color:#cccccc;font-family:ui-monospace,Menlo,monospace;transition:opacity .4s ease;opacity:1">
       <div style="text-align:center;width:min(320px,70vw);padding:24px">
         <img id="boot-logo" src="%PUBLIC_URL%/jmh-logo-light.png" alt="JMH" style="width:100%;height:auto;margin:0 auto 20px;display:block;object-fit:contain" />
-        <div id="boot-tx" style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#8b8b8b">Loading portfolio<span id="boot-dots"><span>.</span><span>.</span><span>.</span></span></div>
+        <div id="boot-tx" style="font-size:28px;letter-spacing:.18em;color:#8b8b8b;line-height:1"><span id="boot-dots"><span>.</span><span>.</span><span>.</span></span></div>
       </div>
     </div>
     <div id="root"></div>
     <script>
       (function () {
         try {
-          var th = localStorage.getItem('thI');
-          var d = true;
-          if (th !== null) { var n = parseInt(th, 10); d = !(n === 6 || n === 7); }
-          else { var saved = localStorage.getItem('darkMode'); d = saved !== null ? saved === 'true' : true; }
+          var bt = window.__bootTheme || { bg: '#1f1f1f', tx: '#cccccc', mut: '#868686', logo: '%PUBLIC_URL%/jmh-logo-light.png' };
           var b = document.getElementById('boot');
-          var t = document.getElementById('boot-tx');
+          var tx = document.getElementById('boot-tx');
           var l = document.getElementById('boot-logo');
-          var bg = d ? '#050505' : '#ffffff';
-          document.documentElement.style.background = bg;
-          document.body.style.background = bg;
-          document.documentElement.style.colorScheme = d ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
-          if (b) { b.style.background = bg; b.style.color = d ? '#f2f2f2' : '#1f1f1f'; }
-          if (t) t.style.color = d ? '#8b8b8b' : '#6e6e6e';
-          if (l) { l.src = d ? '%PUBLIC_URL%/jmh-logo-light.png' : '%PUBLIC_URL%/jmh-logo.png'; l.style.filter = 'none'; }
+          document.documentElement.style.background = bt.bg;
+          document.body.style.background = bt.bg;
+          if (b) { b.style.background = bt.bg; b.style.color = bt.tx; }
+          if (tx) tx.style.color = bt.mut;
+          if (l) { l.src = bt.logo; l.style.filter = 'none'; }
         } catch (e) {}
       })();
     </script>

@@ -35,7 +35,7 @@ export interface PFile {
 
 export const FILES: PFile[] = [
   { id: "welcome", c: "#38bdf8", n: "welcome.tsx", d: "src", l: "TypeScript React", a: PATHS.h, i: PATHS.r },
-  { id: "projects", c: "#38bdf8", n: "projects.tsx", d: "src", l: "TypeScript React", a: PATHS.p, i: PATHS.r },
+  { id: "projects", c: "#a78bfa", n: "projects.tsx", d: "src", l: "TypeScript React", a: PATHS.p, i: "M3 7h8v10H3zM13 7h8v10h-8zM7 9h2M17 9h2" },
   { id: "supportive", c: "#f59e0b", n: "supportive.tsx", d: "src", l: "TypeScript React", a: PATHS.s, i: PATHS.s },
   { id: "tech", c: "#facc15", n: "tech-stack.json", d: "config", l: "JSON", a: PATHS.t, i: PATHS.j },
   { id: "github", c: "#f05033", n: "github.log", d: "config", l: "Log", a: PATHS.g, i: PATHS.g },
