@@ -385,6 +385,9 @@ export default function VSCodePortfolio() {
   const orbUpdate = useRef<() => void>(() => {});
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
+  const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
+  const logo = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
+  const avatar = process.env.PUBLIC_URL + (isDark ? "/jmh-light.png" : "/jmh.png");
 
   const go = useCallback((id: string) => {
     setActive(id);
@@ -398,6 +401,19 @@ export default function VSCodePortfolio() {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [active]);
+
+  useEffect(() => {
+    const hide = () => {
+      const boot = document.getElementById("boot");
+      if (!boot) return;
+      boot.style.opacity = "0";
+      window.setTimeout(() => boot.remove(), 400);
+    };
+    const started = (window as unknown as { __bootStart?: number }).__bootStart || Date.now();
+    const remain = Math.max(0, 2000 - (Date.now() - started));
+    const t = window.setTimeout(() => requestAnimationFrame(hide), remain);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // Apply color theme
   useEffect(() => {
@@ -818,7 +834,7 @@ export default function VSCodePortfolio() {
           ))}
         </div>
         <div className="me">
-          <div className="av">JH</div>
+          <img className="av" src={process.env.PUBLIC_URL + "/jmh-light.png"} alt="JMH" style={{ filter: isDark ? "none" : "invert(1) brightness(0.2)" }} />
           <div>
             <b>Justine M. Hilario</b>
             <small>Full Stack Developer</small>
@@ -860,9 +876,7 @@ export default function VSCodePortfolio() {
                   </div>
                   <div className="cm mt">{"// Hello, World! I’m"}</div>
                   <div className="name">
-                    Justine
-                    <br />
-                    <span>M. Hilario</span>
+                    Justine <span>M. Hilario</span>
                   </div>
                   <div className="tp">
                     &lt;<span>{typed}</span>
@@ -909,7 +923,7 @@ export default function VSCodePortfolio() {
                 </div>
                 <div className="orb">
                   <canvas id="orb3d" ref={orbCanvas} />
-                  <div className="hint">{"/* move your cursor */"}</div>
+                  <div className="hint"><img className="jmh-mark" src={process.env.PUBLIC_URL + "/jmh-logo-light.png"} alt="JMH" style={{ filter: isDark ? "none" : "invert(1) brightness(0.2)" }} />move your cursor</div>
                 </div>
               </div>
             </section>
