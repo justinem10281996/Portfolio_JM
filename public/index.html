@@ -75,9 +75,11 @@
           var bg = d ? '#050505' : '#ffffff';
           document.documentElement.style.background = bg;
           document.body.style.background = bg;
+          document.documentElement.style.colorScheme = d ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
           if (b) { b.style.background = bg; b.style.color = d ? '#f2f2f2' : '#1f1f1f'; }
           if (t) t.style.color = d ? '#8b8b8b' : '#6e6e6e';
-          if (l) { l.src = '%PUBLIC_URL%/jmh-logo-light.png'; l.style.filter = d ? 'none' : 'invert(1) brightness(0.2)'; }
+          if (l) { l.src = d ? '%PUBLIC_URL%/jmh-logo-light.png' : '%PUBLIC_URL%/jmh-logo.png'; l.style.filter = 'none'; }
         } catch (e) {}
       })();
     </script>

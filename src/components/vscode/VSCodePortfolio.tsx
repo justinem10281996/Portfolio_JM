@@ -13,6 +13,9 @@ import {
   Trash2,
   ChevronUp,
   ChevronDown,
+  Menu,
+  RefreshCw,
+  ChevronsDownUp,
 } from "lucide-react";
 import "../../styles/vscode.css";
 import type { LbState, PFile, ProjectView } from "../../types/vscode";
@@ -419,10 +422,16 @@ export default function VSCodePortfolio() {
 
   const [active, setActive] = useState<string>(initActive);
   const [openTabs, setOpenTabs] = useState<string[]>(initTabs);
+  const [minimized, setMinimized] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [typed, setTyped] = useState("");
   const [collapsed, setCollapsed] = useState<boolean>(() => load("vs.col", true));
   const [showNav, setShowNav] = useState<boolean>(() => load("vs.nav", true));
+  const [showMenuBar, setShowMenuBar] = useState<boolean>(() => load("vs.menubar", false));
   const [sideOpen, setSideOpen] = useState<boolean>(() => load("vs.side", true));
+  const [rootOpen, setRootOpen] = useState<boolean>(() => load("vs.root", true));
+  const [outlineOpen, setOutlineOpen] = useState<boolean>(() => load("vs.outline", true));
+  const [timelineOpen, setTimelineOpen] = useState<boolean>(() => load("vs.timeline", true));
   const [dirs, setDirs] = useState<Record<string, boolean>>({});
   const [out, setOut] = useState<{ t: string; c?: string }[]>([{ t: "Welcome to Justine M. Hilario’s portfolio terminal.", c: "" }, { t: 'Type "help" to see commands, or "ls" to list files.', c: "cm" }]);
   const [termVal, setTermVal] = useState("");
@@ -436,7 +445,9 @@ export default function VSCodePortfolio() {
     return v === "problems" || v === "output" || v === "terminal" ? v : "terminal";
   });
   const [titleMenu, setTitleMenu] = useState<string | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [status, setStatus] = useState("Ready");
+  const [isMax, setIsMax] = useState(true);
   const [eol, setEol] = useState<"LF" | "CRLF">(() => (load<string>("vs.eol", "LF") === "CRLF" ? "CRLF" : "LF"));
   const [spaces, setSpaces] = useState<2 | 4>(() => (load<number>("vs.spaces", 2) === 4 ? 4 : 2));
 
@@ -449,6 +460,7 @@ export default function VSCodePortfolio() {
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
   const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
+  const logoSrc = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
 
   const go = useCallback((id: string, pushHist = true) => {
     setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -515,10 +527,12 @@ export default function VSCodePortfolio() {
 
   // Apply color theme
   useEffect(() => {
-    const t = (THEMES[themeIndex] ?? THEMES[0])[2];
+    const theme = THEMES[themeIndex] ?? THEMES[0];
+    const t = theme[2];
     KEYS.forEach((k, j) => document.documentElement.style.setProperty("--" + k, t[j]));
-    document.documentElement.style.colorScheme =
-      (THEMES[themeIndex] ?? THEMES[0])[1] === "light themes" ? "light" : "dark";
+    const mode = theme[1] === "light themes" ? "light" : "dark";
+    document.documentElement.style.colorScheme = mode;
+    document.documentElement.setAttribute("data-theme", mode);
     try {
       localStorage.setItem("thI", String(themeIndex));
     } catch {
@@ -542,9 +556,13 @@ export default function VSCodePortfolio() {
   useEffect(() => { try { localStorage.setItem("vs.side", JSON.stringify(sideOpen)); } catch {} }, [sideOpen]);
   useEffect(() => { try { localStorage.setItem("vs.col", JSON.stringify(collapsed)); } catch {} }, [collapsed]);
   useEffect(() => { try { localStorage.setItem("vs.nav", JSON.stringify(showNav)); } catch {} }, [showNav]);
+  useEffect(() => { try { localStorage.setItem("vs.menubar", JSON.stringify(showMenuBar)); } catch {} }, [showMenuBar]);
   useEffect(() => { try { localStorage.setItem("vs.panelTab", JSON.stringify(panelTab)); } catch {} }, [panelTab]);
   useEffect(() => { try { localStorage.setItem("vs.eol", JSON.stringify(eol)); } catch {} }, [eol]);
   useEffect(() => { try { localStorage.setItem("vs.spaces", JSON.stringify(spaces)); } catch {} }, [spaces]);
+  useEffect(() => { try { localStorage.setItem("vs.root", JSON.stringify(rootOpen)); } catch {} }, [rootOpen]);
+  useEffect(() => { try { localStorage.setItem("vs.outline", JSON.stringify(outlineOpen)); } catch {} }, [outlineOpen]);
+  useEffect(() => { try { localStorage.setItem("vs.timeline", JSON.stringify(timelineOpen)); } catch {} }, [timelineOpen]);
 
   // Typing tagline
   useEffect(() => {
@@ -703,7 +721,7 @@ export default function VSCodePortfolio() {
     );
     let tx = 0;
     let ty = 0;
-    const RMo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const RMo = true; // disable spinning/orbit animation
     const mm = (e: MouseEvent) => {
       tx = e.clientX / window.innerWidth - 0.5;
       ty = e.clientY / window.innerHeight - 0.5;
@@ -828,11 +846,12 @@ export default function VSCodePortfolio() {
     setCollapsed(true);
     setSideOpen(true);
     setShowNav(true);
+    setShowMenuBar(false);
     setPanelTab("terminal");
     setEol("LF");
     setSpaces(2);
     try {
-      ["thI","icI","vs.active","vs.tabs","vs.side","vs.col","vs.nav","vs.panelTab","vs.eol","vs.spaces"].forEach((k)=>localStorage.removeItem(k));
+      ["thI","icI","vs.active","vs.tabs","vs.side","vs.col","vs.nav","vs.menubar","vs.root","vs.outline","vs.timeline","vs.panelTab","vs.eol","vs.spaces"].forEach((k)=>localStorage.removeItem(k));
     } catch {}
     pushStatus("Appearance reset to defaults");
   };
@@ -870,6 +889,7 @@ export default function VSCodePortfolio() {
     ["Toggle Primary Side Bar", "View", () => setSideOpen((v) => !v)],
     ["Toggle Panel", "View", () => setCollapsed((v) => !v)],
     ["Toggle Navigation Arrows", "View", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
+    ["Toggle Menu Bar", "View", () => { setShowMenuBar((v)=>!v); pushStatus("Menu bar toggled"); }],
     ["Focus Terminal", "Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal focused"); }],
     ["Clear Terminal", "Terminal", () => { setOut([]); pushStatus("Terminal cleared"); }],
     ["Preferences: Color Theme", "Preferences", () => setPicker("theme")],
@@ -887,6 +907,7 @@ export default function VSCodePortfolio() {
     [`Side Bar: ${sideOpen ? "Visible" : "Hidden"}`, "Workbench", () => { setSideOpen((v)=>!v); pushStatus("Side bar toggled"); }],
     [`Panel: ${collapsed ? "Hidden" : "Visible"}`, "Workbench", () => { setCollapsed((v)=>!v); pushStatus("Panel toggled"); }],
     [`Navigation Arrows: ${showNav ? "Visible" : "Hidden"}`, "Workbench", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
+    [`Menu Bar: ${showMenuBar ? "Visible" : "Hidden (click logo to show)"}`, "Workbench", () => { setShowMenuBar((v)=>!v); pushStatus("Menu bar toggled"); }],
     [`Color Theme: ${(THEMES[themeIndex] ?? THEMES[0])[0]}`, "Appearance", () => setPicker("theme")],
     [`File Icon Theme: ${(ICON_THEMES[iconIndex] ?? ICON_THEMES[0])[0]}`, "Appearance", () => setPicker("icons")],
     [`End of Line: ${eol}`, "Editor", () => { setEol((v)=> v==="LF"?"CRLF":"LF"); pushStatus("EOL changed"); }],
@@ -900,35 +921,70 @@ export default function VSCodePortfolio() {
     ["Export Profile...", "Profiles", () => { window.open(SOCIALS.resume, "_blank"); setPicker(null); }],
   ];
 
+  const closeOthers = (id: string) => {
+    setOpenTabs((prev) => (prev.includes(id) ? [id] : prev));
+    go(id);
+    pushStatus("Closed other tabs");
+  };
+  const closeRight = (id: string) => {
+    setOpenTabs((prev) => {
+      const i = prev.indexOf(id);
+      if (i === -1) return prev;
+      const next = prev.slice(0, i + 1);
+      if (!next.includes(active)) setActive(id);
+      return next;
+    });
+    pushStatus("Closed tabs to the right");
+  };
+  const closeAllTabs = () => { setOpenTabs([]); setActive(""); pushStatus("All editors closed"); };
+
+  const windowCard = (title: string, subtitle: string) => (
+    <div className="win-closed border-none">
+      <div className="closed-card">
+        <img src={logoSrc} alt="JMH" className="closed-logo" />
+        <h2 className="closed-title">Justine M. Hilario</h2>
+        <p className="closed-sub">{subtitle}</p>
+        <button className="reopen-btn" onClick={() => { setClosed(false); setMinimized(false); }}>{title}</button>
+      </div>
+    </div>
+  );
+
+  if (closed) return windowCard("Reopen Window", "Portfolio window is closed.");
+  if (minimized) return windowCard("Restore Window", "Portfolio is minimized.");
+
   return (
-    <div className={`win${collapsed ? " col" : ""}${!sideOpen ? " side-off" : ""}`} id="win">
+    <div className={`win${collapsed ? " col" : ""}${!sideOpen ? " side-off" : ""}${isMax ? " max" : ""}${minimized ? " mini" : ""}`} id="win">
       <div className="title">
         <div className="title-left">
-          <img className="vscode-mark" src={process.env.PUBLIC_URL + "/favicon.png"} alt="" onError={(e)=>{(e.currentTarget.style.display='none')}} />
+          <button className="brand-btn" title="Menu" onClick={() => setShowMenuBar((v)=>!v)} aria-label="Menu">
+            <Menu size={18} strokeWidth={1.6} />
+          </button>
           {titleMenu && <div style={{position:'fixed',inset:0,zIndex:49}} onMouseDown={() => setTitleMenu(null)} />}
-          <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
-            {[
-              ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => active && closeTab(active)], ["Close All Editors", () => { setOpenTabs([]); setActive(""); }], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
-              ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
-              ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
-              ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
-              ["Go", [["Back", goBack], ["Forward", goForward], ["Go to File...", () => setPicker("commands")]]],
-              ["Run", [["Open Terminal", () => { setCollapsed(false); setPanelTab("terminal"); }], ["Run contact.sh", () => { go("contact"); setCollapsed(false); setPanelTab("terminal"); runCommand("contact"); }]]],
-              ["Terminal", [["New Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal ready"); }], ["Clear Terminal", () => { setOut([]); pushStatus("Terminal cleared"); }], ["Run help", () => { setCollapsed(false); setPanelTab("terminal"); runCommand("help"); }]]],
-              ["Help", [["Open GitHub", () => window.open(SOCIALS.github, "_blank")], ["Open LinkedIn", () => window.open(SOCIALS.linkedin, "_blank")], ["About Portfolio", () => go("about")]]],
-            ].map(([label, items]) => (
-              <div className={"menu-item" + (titleMenu === label ? " open" : "")} key={label as string}>
-                <span onClick={() => setTitleMenu((m) => (m === label ? null : (label as string)))} onMouseEnter={() => titleMenu && setTitleMenu(label as string)}>{label as string}</span>
-                {titleMenu === label && (
-                  <div className="menu-drop">
-                    {(items as [string, () => void][]).map(([name, fn]) => (
-                      <button key={name} onClick={() => { fn(); setTitleMenu(null); }}>{name}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          {showMenuBar && (
+            <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
+              {[
+                ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => active && closeTab(active)], ["Close All Editors", () => { setOpenTabs([]); setActive(""); }], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
+                ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
+                ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
+                ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Toggle Menu Bar", () => setShowMenuBar((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
+                ["Go", [["Back", goBack], ["Forward", goForward], ["Go to File...", () => setPicker("commands")]]],
+                ["Run", [["Open Terminal", () => { setCollapsed(false); setPanelTab("terminal"); }], ["Run contact.sh", () => { go("contact"); setCollapsed(false); setPanelTab("terminal"); runCommand("contact"); }]]],
+                ["Terminal", [["New Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal ready"); }], ["Clear Terminal", () => { setOut([]); pushStatus("Terminal cleared"); }], ["Run help", () => { setCollapsed(false); setPanelTab("terminal"); runCommand("help"); }]]],
+                ["Help", [["Open GitHub", () => window.open(SOCIALS.github, "_blank")], ["Open LinkedIn", () => window.open(SOCIALS.linkedin, "_blank")], ["About Portfolio", () => go("about")]]],
+              ].map(([label, items]) => (
+                <div className={"menu-item" + (titleMenu === label ? " open" : "")} key={label as string}>
+                  <span onClick={() => setTitleMenu((m) => (m === label ? null : (label as string)))} onMouseEnter={() => titleMenu && setTitleMenu(label as string)}>{label as string}</span>
+                  {titleMenu === label && (
+                    <div className="menu-drop">
+                      {(items as [string, () => void][]).map(([name, fn]) => (
+                        <button key={name} onClick={() => { fn(); setTitleMenu(null); }}>{name}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="cmd-wrap">
           {showNav && (
@@ -949,8 +1005,20 @@ export default function VSCodePortfolio() {
           <button className="ticon" title="Toggle Panel" onClick={() => setCollapsed((c)=>!c)}>
             <PanelBottom size={16} strokeWidth={1.6} />
           </button>
-          <div className="win-controls" aria-hidden="true">
-            <span className="wc-min">&#x2014;</span><span className="wc-max">&#x25A1;</span><span className="wc-x">&#x2715;</span>
+          <div className="win-controls">
+            <button className="wc-min" title="Minimize" onClick={() => setMinimized((v)=>!v)} aria-label="Minimize">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14 8v1H3V8h11z"/></svg>
+            </button>
+            <button className="wc-max" title={isMax ? "Restore Down" : "Maximize"} onClick={() => { setIsMax((v)=>!v); setMinimized(false); }} aria-label="Maximize">
+              {isMax ? (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 5v9h9V5H3zm8 8H4V6h7v7z"/><path fillRule="evenodd" clipRule="evenodd" d="M5 5h1V4h7v7h-1v1h2V3H5v2z"/></svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3v10h10V3H3zm9 9H4V4h8v8z"/></svg>
+              )}
+            </button>
+            <button className="wc-x" title="Close" onClick={() => setClosed(true)} aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M7.116 8l-4.558 4.558.884.884L8 8.884l4.558 4.558.884-.884L8.884 8l4.558-4.558-.884-.884L8 7.116 3.442 2.558l-.884.884L7.116 8z"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -962,15 +1030,15 @@ export default function VSCodePortfolio() {
               key={f.id}
               className={active === f.id && openTabs.includes(f.id) ? "on" : undefined}
               title={f.n}
-              onClick={() => { if (active === f.id && sideOpen) setSideOpen(false); else { setSideOpen(true); go(f.id); } }}
+              onClick={() => go(f.id)}
             >
               <Icon d={f.a} cls="" />
             </button>
           ))}
         </div>
         <div className="act-bottom">
-          <div className="act-btn" title="Accounts" role="button" tabIndex={0} aria-label="Accounts">
-            <CircleUserRound size={24} strokeWidth={1.5} />
+          <div className="act-btn act-profile" title="Accounts" role="button" tabIndex={0} aria-label="Accounts">
+            <img className="act-avatar" src={process.env.PUBLIC_URL + "/assets/justinem/IMG_0224.jpg"} alt="Justine M. Hilario" />
           </div>
           <div
             className={"act-btn gear" + (menu ? " active" : "")}
@@ -1018,11 +1086,19 @@ export default function VSCodePortfolio() {
           <span className="side-dots" aria-hidden="true">···</span>
         </div>
         <div className="tree">
-          <div className="root">
-            <Icon d={PATHS.chev} cls="s" />
+          <div className="root" onClick={() => setRootOpen((v) => !v)} role="button" tabIndex={0} aria-expanded={rootOpen}>
+            <Icon d={PATHS.chev} cls={"s ch" + (rootOpen ? "" : " cl")} />
             <span className="root-name">JUSTINE-PORTFOLIO</span>
+            <span className="root-actions" onClick={(e) => e.stopPropagation()}>
+              <button className="root-act" title="Refresh Explorer" aria-label="Refresh Explorer" onClick={() => { setDirs({}); setRootOpen(true); pushStatus("Explorer refreshed"); }}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M4.681 3H2V2h3.5l.5.5V6H5V4a5 5 0 1 0 4.53-.761l.302-.954A6 6 0 1 1 4.681 3z"/></svg>
+              </button>
+              <button className="root-act" title="Collapse Folders in Explorer" aria-label="Collapse Folders in Explorer" onClick={() => { setDirs(Object.fromEntries(DIRS.map((x) => [x, true]))); pushStatus("Folders collapsed"); }}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9 9H4v1h5V9z"/><path fillRule="evenodd" clipRule="evenodd" d="M5 3l1-1h7l1 1v7l-1 1h-2v2l-1 1H3l-1-1V6l1-1h2V3zm1 2h4l1 1v4h2V3H6v2zm4 1H3v7h7V6z"/></svg>
+              </button>
+            </span>
           </div>
-          {DIRS.map((d) => (
+          {rootOpen && DIRS.map((d) => (
             <div key={d}>
               <div
                 className={"dir" + (dirs[d] ? " cl" : "")}
@@ -1049,12 +1125,69 @@ export default function VSCodePortfolio() {
             </div>
           ))}
         </div>
-        <div className="me">
-          <img className="av" src={process.env.PUBLIC_URL + "/jmh-light.png"} alt="JMH" style={{ filter: isDark ? "none" : "invert(1) brightness(0.2)" }} />
-          <div>
-            <b>Justine M. Hilario</b>
-            <small>Full Stack Developer</small>
-          </div>
+        <div className="outline">
+          <button className="outline-head" onClick={() => setOutlineOpen((v)=>!v)} aria-expanded={outlineOpen}>
+            <span className="outline-left"><ChevronDown size={14} strokeWidth={1.6} className={"ol-chev" + (outlineOpen ? "" : " cl")} /><span className="outline-title">OUTLINE</span></span>
+          </button>
+          {outlineOpen && (
+            <div className="outline-tree">
+              {(() => {
+                const sym = (s: string) => <span className="ol-sym">{s}</span>;
+                const item = (label: string, icon: string, onClick?: () => void, cls = "") => (
+                  <button key={label} className={"ol-item " + cls} onClick={onClick}>{sym(icon)}{label}</button>
+                );
+                const map: Record<string, [string, string][]> = {
+                  welcome: [["Developer", "◇"], ["name", "◇"], ["tagline", "◇"], ["stats", "◇"], ["start", "◇"]],
+                  projects: [["mainProjects", "[]"], ["E-RECORDS", "◆"], ["CONNECTLY", "◆"], ["STEPWISE", "◆"], ["FORUM", "◆"], ["E-SHOP", "◆"], ["FURNITURE", "◆"], ["MONITORED", "◆"]],
+                  supportive: [["supportiveProjects", "[]"], ["TOSIA", "◆"], ["FLUX", "◆"], ["COFFEE CARTEL", "◆"], ["RAWR", "◆"], ["TRIMS", "◆"]],
+                  tech: [["techStack", "{}"], ["frontend", "#"], ["ui_library", "#"], ["backend", "#"], ["database", "#"], ["version_control", "#"], ["environment_deployment", "#"], ["build_tools", "#"], ["dev_tools", "#"]],
+                  github: [["github", "{}"], ["contributions", "◇"], ["stats", "◇"], ["repositories", "[]"]],
+                  about: [["about", "#"], ["About me", "◇"], ["Experience", "◇"], ["Education", "◇"]],
+                  contact: [["contact", "#"], ["email", "◇"], ["phone", "◇"], ["location", "◇"], ["links", "◇"]],
+                };
+                const items = map[active] || [["(no symbols)", "·"]];
+                return (
+                  <>
+                    <div className="ol-group">{file.n}</div>
+                    {items.map(([label, icon]) => item(label, icon, undefined, active ? "ol-active-file" : ""))}
+                  </>
+                );
+              })()}
+            </div>
+          )}
+          <button className="outline-head timeline-head" onClick={() => setTimelineOpen((v)=>!v)} aria-expanded={timelineOpen}>
+            <span className="outline-left"><ChevronDown size={14} strokeWidth={1.6} className={"ol-chev" + (timelineOpen ? "" : " cl")} /><span className="outline-title">TIMELINE</span></span>
+          </button>
+          {timelineOpen && (
+            <div className="timeline">
+              {[
+                { hash: "8db460d", full: "8db460d9dfc214c64a85fe6512f723a8cf5d5153", date: "2026-12-08", msg: "JustineM" },
+                { hash: "2ec1998", full: "2ec1998dadf95854d6e4e75fa1d365b7904e4b41", date: "2026-12-08", msg: "JustineM" },
+                { hash: "f1c683c", full: "f1c683c23d0e5d66021a50eddff898654c50e4df", date: "2026-12-08", msg: "JustineM" },
+                { hash: "935e927", full: "935e92726fa88d5c1c1f3ca7c8f12cf820dabd9a", date: "2026-11-24", msg: "JustineM" },
+                { hash: "ed9656a", full: "ed9656a929ae48b2ab38e106ff1053eb58602e05", date: "2026-11-13", msg: "JustineM" },
+                { hash: "386f089", full: "386f0897639bf7d8a9cf38f68d279054b1702356", date: "2026-11-06", msg: "JustineM" },
+              ].map((c) => (
+                <a
+                  key={c.full}
+                  className="tl-item tl-link"
+                  href={`https://github.com/justinem10281996/Portfolio_JM/commit/${c.full}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span className="tl-dot" />
+                  <div>
+                    <b>{c.msg} <span className="tl-hash">{c.hash}</span></b>
+                    <small>{c.date}</small>
+                  </div>
+                </a>
+              ))}
+              <a className="tl-item tl-link tl-more" href="https://github.com/justinem10281996/Portfolio_JM/commits" target="_blank" rel="noopener noreferrer">
+                <span className="tl-dot tl-dot-muted" />
+                <div><b>View full git history</b><small>github.com/justinem10281996/Portfolio_JM</small></div>
+              </a>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -1069,6 +1202,7 @@ export default function VSCodePortfolio() {
                 className={"tab" + (active === f.id ? " on" : "")}
                 onClick={() => go(f.id)}
                 onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id); } }}
+                onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY }); }}
                 title={f.n}
               >
                 <FileIcon f={f} />
@@ -1088,7 +1222,7 @@ export default function VSCodePortfolio() {
         </div>
         <div className="crumb">
           {openTabs.includes(active) ? (
-            <>justine-portfolio &rsaquo; {file.d} &rsaquo; <FileIcon f={file} />{file.n}</>
+            <>justine-portfolio &rsaquo; {file.d} &rsaquo; <FileIcon f={file} /><span className="crumb-file">{file.n}</span></>
           ) : (
             <span className="cm">justine-portfolio</span>
           )}
@@ -1110,7 +1244,8 @@ export default function VSCodePortfolio() {
             )}
             {/* WELCOME */}
             <section className={"pane" + (active === "welcome" && openTabs.includes("welcome") ? " on" : "")} id="welcome">
-              <div className="hero">
+              <div className="welcome-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL + "/assets/justinem/background.jpg"})` }} aria-hidden="true" />
+              <div className="hero welcome-hero">
                 <div>
                   <div className="cm">
                     import {"{ "}
@@ -1118,8 +1253,9 @@ export default function VSCodePortfolio() {
                     {" }"} from "@bulacan/ph";
                   </div>
                   <div className="cm mt">{"// Hello, World! I’m"}</div>
-                  <div className="name">
-                    Justine <span>M. Hilario</span>
+                  <div className="name name-with-mark">
+                    <span className="name-text">Justine <span>M. Hilario</span></span>
+                    <img className="jmh-mark" src={logoSrc} alt="JMH" />
                   </div>
                   <div className="tp">
                     &lt;<span>{typed}</span>
@@ -1163,10 +1299,6 @@ export default function VSCodePortfolio() {
                       );
                     })}
                   </div>
-                </div>
-                <div className="orb">
-                  <canvas id="orb3d" ref={orbCanvas} />
-                  <div className="hint"><img className="jmh-mark" src={process.env.PUBLIC_URL + "/jmh-logo-light.png"} alt="JMH" style={{ filter: isDark ? "none" : "invert(1) brightness(0.2)" }} />move your cursor</div>
                 </div>
               </div>
             </section>
@@ -1536,7 +1668,7 @@ export default function VSCodePortfolio() {
         </div>
       </div>
 
-      <div className="panel">
+      <div className={"panel" + (collapsed ? " panel-collapsed" : "")}>
         <div className="pt">
           <span className={panelTab === "problems" ? "on" : ""} onClick={() => { setPanelTab("problems"); setCollapsed(false); }}>PROBLEMS</span>
           <span className={panelTab === "output" ? "on" : ""} onClick={() => { setPanelTab("output"); setCollapsed(false); }}>OUTPUT</span>
@@ -1553,40 +1685,44 @@ export default function VSCodePortfolio() {
             </button>
           </div>
         </div>
-        <div className="term" ref={termRef} style={{ display: panelTab === "terminal" ? "block" : "none" }}>
-          <div id="out">
-            {out.map((o, i) => (
-              <div key={i} className={o.c}>
-                {o.t}
+        {!collapsed && (
+          <>
+            <div className="term" ref={termRef} style={{ display: panelTab === "terminal" ? "block" : "none" }}>
+              <div id="out">
+                {out.map((o, i) => (
+                  <div key={i} className={o.c}>
+                    {o.t}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="term-line">
-            <b>justine@portfolio:~$</b>{" "}
-            <input
-              value={termVal}
-              onChange={(e) => setTermVal(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                runCommand(termVal);
-                setTermVal("");
-                setTimeout(() => { if (termRef.current) termRef.current.scrollTop = termRef.current.scrollHeight; }, 0);
-              }}
-              placeholder="type a command..."
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-        </div>
-        <div className="term panel-pad" style={{ display: panelTab === "problems" ? "block" : "none" }}>
-          <div className="cm">No problems have been detected in the workspace.</div>
-        </div>
-        <div className="term panel-pad" style={{ display: panelTab === "output" ? "block" : "none" }}>
-          <div><b>[portfolio]</b> Active file: {file.n}</div>
-          <div><b>[portfolio]</b> Theme: {(THEMES[themeIndex] ?? THEMES[0])[0]}</div>
-          <div><b>[portfolio]</b> Icons: {(ICON_THEMES[iconIndex] ?? ICON_THEMES[0])[0]}</div>
-          <div><b>[portfolio]</b> Status: {status}</div>
-        </div>
+              <div className="term-line">
+                <b>justine@portfolio:~$</b>{" "}
+                <input
+                  value={termVal}
+                  onChange={(e) => setTermVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    runCommand(termVal);
+                    setTermVal("");
+                    setTimeout(() => { if (termRef.current) termRef.current.scrollTop = termRef.current.scrollHeight; }, 0);
+                  }}
+                  placeholder="type a command..."
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+            </div>
+            <div className="term panel-pad" style={{ display: panelTab === "problems" ? "block" : "none" }}>
+              <div className="cm">No problems have been detected in the workspace.</div>
+            </div>
+            <div className="term panel-pad" style={{ display: panelTab === "output" ? "block" : "none" }}>
+              <div><b>[portfolio]</b> Active file: {file.n}</div>
+              <div><b>[portfolio]</b> Theme: {(THEMES[themeIndex] ?? THEMES[0])[0]}</div>
+              <div><b>[portfolio]</b> Icons: {(ICON_THEMES[iconIndex] ?? ICON_THEMES[0])[0]}</div>
+              <div><b>[portfolio]</b> Status: {status}</div>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="foot">
@@ -1642,6 +1778,20 @@ export default function VSCodePortfolio() {
           onPick={(fn) => { fn(); }}
           onCancel={() => setPicker(null)}
         />
+      )}
+
+      {tabMenu && (
+        <>
+          <div style={{ position: "fixed", inset: 0, zIndex: 69 }} onMouseDown={() => setTabMenu(null)} onContextMenu={(e)=>{e.preventDefault(); setTabMenu(null);}} />
+          <div className="cmenu on" style={{ left: tabMenu.x, top: tabMenu.y, zIndex: 70, minWidth: 220 }}>
+            <div onClick={() => { closeTab(tabMenu.id); setTabMenu(null); }}>Close</div>
+            <div onClick={() => { closeOthers(tabMenu.id); setTabMenu(null); }}>Close Others</div>
+            <div onClick={() => { closeRight(tabMenu.id); setTabMenu(null); }}>Close to the Right</div>
+            <div onClick={() => { closeAllTabs(); setTabMenu(null); }}>Close All</div>
+            <div className="sep" />
+            <div onClick={() => { const f = FILES.find(x=>x.id===tabMenu.id); if(f) navigator.clipboard?.writeText(f.n); pushStatus("Copied file name"); setTabMenu(null); }}>Copy File Name</div>
+          </div>
+        </>
       )}
 
       {lb && <Lightbox lb={lb} setLb={setLb} />}
