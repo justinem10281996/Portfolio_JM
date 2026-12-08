@@ -1,4 +1,4 @@
-import VSCodePortfolio from './vscode/VSCodePortfolio';
+import VSCodePortfolio from './components/vscode/VSCodePortfolio';
 
 function App() {
   return <VSCodePortfolio />;

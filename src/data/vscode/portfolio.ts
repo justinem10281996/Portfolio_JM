@@ -1,6 +1,6 @@
 // src/vscode/data.ts
 // Data + helpers for the updated VS Code-style portfolio UI.
-import { personalProjectsData, suppotingprojectsData, technologiesData } from "../data/portfolio-data";
+import { personalProjectsData, suppotingprojectsData, technologiesData } from "../portfolio-data";
 
 export const PATHS = {
   r: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2",
@@ -16,7 +16,11 @@ export const PATHS = {
   f: "M3 6h6l2 2h10v11H3z",
   j: "M8 4c-2 0-3 1-3 3v2c0 1.500-.8 2.500-2 3 1.200.5 2 1.500 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.500.8 2.500 2 3-1.200.5-2 1.500-2 3v2c0 2-1 3-3 3",
   gear: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  account: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 12c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z",
   chev: "M6 9l6 6 6-6",
+  layoutSidebar: "M3 3h18v18H3zM9 3v18",
+  layoutPanel: "M3 3h18v18H3zM3 15h18",
+  search: "M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5",
 };
 
 export interface PFile {
@@ -358,14 +362,17 @@ const DK = "dark themes";
 const LT = "light themes";
 
 export const THEMES: [string, string, string[]][] = [
-  ["Dark Modern (Mono)", DK, ["#050505", "#141414", "#0a0a0a", "#1c1c1c", "#f2f2f2", "#ffffff", "#b0b0b0", "#8b8b8b", "#444444", "#ffffff", "#000000", "#f5f5f5", "#111111", "#141414", "#dadada", "#8a8a8a"]],
-  ["Monokai", DK, ["#272822", "#1e1f1c", "#2d2e27", "#3e3d32", "#f8f8f2", "#ffffff", "#cfcfc2", "#75715e", "#5a5848", "#a6e22e", "#272822", "#a6e22e", "#272822", "#1a1a16", "#a6e22e", "#75715e"]],
-  ["Dracula", DK, ["#282a36", "#21222c", "#2b2d3a", "#44475a", "#f8f8f2", "#ffffff", "#c8c8d8", "#6272a4", "#4a4e66", "#bd93f9", "#282a36", "#bd93f9", "#282a36", "#1b1c24", "#bd93f9", "#6272a4"]],
-  ["Solarized Dark", DK, ["#002b36", "#00212b", "#073642", "#0e4755", "#93a1a1", "#eee8d5", "#839496", "#657b83", "#3d5a63", "#2aa198", "#002b36", "#2aa198", "#002b36", "#001a21", "#2aa198", "#586e75"]],
-  ["GitHub Dark", DK, ["#0d1117", "#161b22", "#0f141b", "#30363d", "#c9d1d9", "#ffffff", "#a8b3bf", "#8b949e", "#484f58", "#58a6ff", "#0d1117", "#1f6feb", "#ffffff", "#010409", "#58a6ff", "#8b949e"]],
-  ["Night Owl", DK, ["#011627", "#01111d", "#0b2942", "#122d42", "#d6deeb", "#ffffff", "#a9b6c8", "#637777", "#3b5566", "#82aaff", "#011627", "#82aaff", "#011627", "#010b14", "#c792ea", "#5f7e97"]],
-  ["Light Modern", LT, ["#ffffff", "#f0f0f0", "#f7f7f7", "#e0e0e0", "#1f1f1f", "#000000", "#444444", "#6e6e6e", "#bbbbbb", "#111111", "#ffffff", "#005fb8", "#ffffff", "#e8e8e8", "#555555", "#888888"]],
-  ["Solarized Light", LT, ["#fdf6e3", "#eee8d5", "#f5efdc", "#e4ddc8", "#586e75", "#073642", "#657b83", "#93a1a1", "#c9c2ac", "#268bd2", "#fdf6e3", "#268bd2", "#fdf6e3", "#e9e2cb", "#268bd2", "#93a1a1"]],
+  ["Dark Modern", DK, ["#1f1f1f", "#181818", "#1f1f1f", "#2b2b2b", "#cccccc", "#ffffff", "#9d9d9d", "#868686", "#5a5a5a", "#0078d4", "#ffffff", "#181818", "#cccccc", "#0e0e0e", "#d0d0d0", "#7a7a7a"]],
+  ["Dark+ (default dark)", DK, ["#1e1e1e", "#252526", "#252526", "#3c3c3c", "#d4d4d4", "#ffffff", "#bbbbbb", "#858585", "#5a5a5a", "#007acc", "#ffffff", "#007acc", "#ffffff", "#141414", "#cfcfcf", "#808080"]],
+  ["One Dark Pro", DK, ["#282c34", "#21252b", "#2c313a", "#3e4451", "#abb2bf", "#e6e6e6", "#9da5b4", "#7f848e", "#4b5263", "#61afef", "#282c34", "#21252b", "#9da5b4", "#1b1f23", "#abb2bf", "#5c6370"]],
+  ["GitHub Dark Default", DK, ["#0d1117", "#010409", "#161b22", "#30363d", "#e6edf3", "#ffffff", "#8d96a0", "#7d8590", "#484f58", "#2f81f7", "#ffffff", "#010409", "#e6edf3", "#010409", "#b1bac4", "#6e7681"]],
+  ["Monokai", DK, ["#272822", "#1e1f1c", "#2d2e27", "#3e3d32", "#f8f8f2", "#ffffff", "#cfcfc2", "#75715e", "#5a5848", "#a6e22e", "#272822", "#1e1f1c", "#f8f8f2", "#1a1a16", "#a6e22e", "#75715e"]],
+  ["Dracula", DK, ["#282a36", "#21222c", "#343746", "#44475a", "#f8f8f2", "#ffffff", "#cfcfe1", "#6272a4", "#4d5169", "#bd93f9", "#282a36", "#191a21", "#f8f8f2", "#191a21", "#bd93f9", "#6272a4"]],
+  ["Night Owl", DK, ["#011627", "#01111d", "#0b2942", "#1d3b53", "#d6deeb", "#ffffff", "#a9b6c8", "#7e97ac", "#3b5566", "#82aaff", "#011627", "#01111d", "#d6deeb", "#010b14", "#c792ea", "#7e97ac"]],
+  ["Solarized Dark", DK, ["#002b36", "#00212b", "#073642", "#0e4755", "#93a1a1", "#eee8d5", "#839496", "#657b83", "#3d5a63", "#2aa198", "#002b36", "#00212b", "#93a1a1", "#001a21", "#2aa198", "#586e75"]],
+  ["Light Modern", LT, ["#ffffff", "#f8f8f8", "#ffffff", "#e5e5e5", "#3b3b3b", "#1f1f1f", "#616161", "#6e6e6e", "#a8a8a8", "#005fb8", "#ffffff", "#f8f8f8", "#3b3b3b", "#ececec", "#616161", "#8a8a8a"]],
+  ["Light+ (default light)", LT, ["#ffffff", "#f3f3f3", "#ffffff", "#e5e5e5", "#333333", "#000000", "#616161", "#6e6e6e", "#b0b0b0", "#007acc", "#ffffff", "#007acc", "#ffffff", "#dddddd", "#666666", "#999999"]],
+  ["Solarized Light", LT, ["#fdf6e3", "#eee8d5", "#f5efdc", "#e4ddc8", "#586e75", "#073642", "#657b83", "#93a1a1", "#c9c2ac", "#268bd2", "#fdf6e3", "#eee8d5", "#586e75", "#e9e2cb", "#268bd2", "#93a1a1"]],
 ];
 
 export const ICON_THEMES: [string, string][] = [

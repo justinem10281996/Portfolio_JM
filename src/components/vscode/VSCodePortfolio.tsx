@@ -1,7 +1,21 @@
 // src/vscode/VSCodePortfolio.tsx
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
-import "../vscode.css";
+import {
+  Settings,
+  CircleUserRound,
+  PanelLeft,
+  PanelBottom,
+  Search,
+  ArrowLeft,
+  ArrowRight,
+  Plus,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
+import "../../styles/vscode.css";
+import type { LbState, PFile, ProjectView } from "../../types/vscode";
 import {
   FILES,
   DIRS,
@@ -21,9 +35,7 @@ import {
   THEMES,
   ICON_THEMES,
   KEYS,
-  type PFile,
-  type ProjectView,
-} from "./data";
+} from "../../data/vscode/portfolio";
 
 const GH_PATH =
   "M9 19c-4 1.500-4-2-6-2m12 4v-3.500c0-1 .1-1.400-.5-2 2.800-.3 5.500-1.400 5.500-6a4.600 4.600 0 0 0-1.300-3.200 4.200 4.200 0 0 0-.1-3.200s-1.100-.3-3.500 1.300a12 12 0 0 0-6.200 0C6.500 2.800 5.400 3.100 5.400 3.100a4.200 4.200 0 0 0-.1 3.200A4.600 4.600 0 0 0 4 9.500c0 4.600 2.700 5.700 5.500 6-.6.600-.6 1.200-.5 2V21";
@@ -32,9 +44,13 @@ const GUT = Array.from({ length: 160 }, (_, i) => i + 1).join("\n");
 
 const cv = (v: string | number): CSSProperties => ({ "--c": v } as CSSProperties);
 
-function Icon({ d, cls }: { d: string; cls?: string }) {
+function Icon({ d, cls, fill }: { d: string; cls?: string; fill?: boolean }) {
   return (
-    <svg className={`i ${cls ?? "s"}`} viewBox="0 0 24 24">
+    <svg
+      className={`i ${cls ?? "s"}`}
+      viewBox="0 0 24 24"
+      style={fill ? { fill: "currentColor", stroke: "none" } : undefined}
+    >
       <path d={d} />
     </svg>
   );
@@ -84,11 +100,6 @@ function AnimatedNumber({ value, suffix }: { value: number; suffix: string }) {
   );
 }
 
-interface LbState {
-  gallery: string[];
-  index: number;
-  title: string;
-}
 
 function Lightbox({
   lb,
@@ -299,42 +310,23 @@ function Picker({
   };
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") onCancel();
-    else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      move(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      move(-1);
-    } else if (e.key === "Enter") {
+    else if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter") {
       e.preventDefault();
       const target = vis.some((x) => x.i === sel) ? sel : vis[0]?.i;
       if (target !== undefined) onPick(target);
     }
   };
   return (
-    <div
-      className="qp"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
+    <div className="qp" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className="qb">
-        <input
-          autoFocus
-          placeholder={title}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={onKey}
-        />
+        <input autoFocus placeholder={title} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         <div className="ql">
           {vis.map((x, n) => (
             <Fragment key={x.i}>
               {(n === 0 || vis[n - 1].group !== x.group) && <div className="qh">{x.group}</div>}
-              <div
-                className={"qi" + (x.i === sel ? " on" : "")}
-                onMouseEnter={() => setSel(x.i)}
-                onClick={() => onPick(x.i)}
-              >
+              <div className={"qi" + (x.i === sel ? " on" : "")} onMouseEnter={() => setSel(x.i)} onClick={() => onPick(x.i)}>
                 {x.label}
                 {x.i === current && <small>current</small>}
               </div>
@@ -347,60 +339,166 @@ function Picker({
   );
 }
 
-export default function VSCodePortfolio() {
-  const initial = () => {
-    const h = (window.location.hash || "").slice(1);
-    return FILES.some((f) => f.id === h) ? h : "welcome";
+function ActionPicker({
+  title,
+  items,
+  onPick,
+  onCancel,
+}: {
+  title: string;
+  items: [string, string, () => void][];
+  onPick: (fn: () => void) => void;
+  onCancel: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const vis = items
+    .map((it, i) => ({ i, label: it[0], group: it[1], fn: it[2] }))
+    .filter((x) => (x.label + " " + x.group).toLowerCase().includes(q.toLowerCase()));
+  const move = (dir: number) => {
+    if (!vis.length) return;
+    let p = vis.findIndex((x) => x.i === sel);
+    if (p < 0) p = 0;
+    p = (p + dir + vis.length) % vis.length;
+    setSel(vis[p].i);
   };
+  const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") onCancel();
+    else if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = vis.find((x) => x.i === sel) || vis[0];
+      if (target) onPick(target.fn);
+    }
+  };
+  return (
+    <div className="qp" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div className="qb">
+        <input autoFocus placeholder={title} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
+        <div className="ql">
+          {vis.map((x, n) => (
+            <Fragment key={x.i + "-" + x.label}>
+              {(n === 0 || vis[n - 1].group !== x.group) && <div className="qh">{x.group}</div>}
+              <div className={"qi" + (x.i === sel ? " on" : "")} onMouseEnter={() => setSel(x.i)} onClick={() => onPick(x.fn)}>
+                <span>{x.label}</span>
+                <small>{x.group}</small>
+              </div>
+            </Fragment>
+          ))}
+          {!vis.length && <div className="qh">No matching results</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function VSCodePortfolio() {
+  const load = <T,>(k: string, fb: T): T => {
+    try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : fb; } catch { return fb; }
+  };
+  const validId = (id: unknown) => typeof id === "string" && FILES.some((f) => f.id === id);
   const initTheme = () => {
     try {
       const v = parseInt(localStorage.getItem("thI") || "0", 10);
       return THEMES[v] ? v : 0;
-    } catch {
-      return 0;
-    }
+    } catch { return 0; }
   };
   const initIcons = () => {
-    try {
-      return parseInt(localStorage.getItem("icI") || "0", 10) ? 1 : 0;
-    } catch {
-      return 0;
-    }
+    try { return parseInt(localStorage.getItem("icI") || "0", 10) ? 1 : 0; } catch { return 0; }
+  };
+  const initActive = () => {
+    const v = load<string>("vs.active", "welcome");
+    return validId(v) ? v : "welcome";
+  };
+  const initTabs = () => {
+    const v = load<unknown>("vs.tabs", ["welcome"]);
+    const arr = Array.isArray(v) ? v.filter(validId) as string[] : [];
+    return arr.length ? arr : ["welcome"];
   };
 
-  const [active, setActive] = useState<string>(initial);
+  const [active, setActive] = useState<string>(initActive);
+  const [openTabs, setOpenTabs] = useState<string[]>(initTabs);
   const [typed, setTyped] = useState("");
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState<boolean>(() => load("vs.col", true));
+  const [showNav, setShowNav] = useState<boolean>(() => load("vs.nav", true));
+  const [sideOpen, setSideOpen] = useState<boolean>(() => load("vs.side", true));
   const [dirs, setDirs] = useState<Record<string, boolean>>({});
-  const [out, setOut] = useState<{ t: string; c?: string }[]>([]);
+  const [out, setOut] = useState<{ t: string; c?: string }[]>([{ t: "Welcome to Justine M. Hilario’s portfolio terminal.", c: "" }, { t: 'Type "help" to see commands, or "ls" to list files.', c: "cm" }]);
   const [termVal, setTermVal] = useState("");
   const [lb, setLb] = useState<LbState | null>(null);
   const [themeIndex, setThemeIndex] = useState<number>(initTheme);
   const [iconIndex, setIconIndex] = useState<number>(initIcons);
   const [menu, setMenu] = useState(false);
-  const [picker, setPicker] = useState<null | "theme" | "icons">(null);
+  const [picker, setPicker] = useState<null | "theme" | "icons" | "commands" | "settings" | "profiles">(null);
+  const [panelTab, setPanelTab] = useState<"problems" | "output" | "terminal">(() => {
+    const v = load<string>("vs.panelTab", "terminal");
+    return v === "problems" || v === "output" || v === "terminal" ? v : "terminal";
+  });
+  const [titleMenu, setTitleMenu] = useState<string | null>(null);
+  const [status, setStatus] = useState("Ready");
+  const [eol, setEol] = useState<"LF" | "CRLF">(() => (load<string>("vs.eol", "LF") === "CRLF" ? "CRLF" : "LF"));
+  const [spaces, setSpaces] = useState<2 | 4>(() => (load<number>("vs.spaces", 2) === 4 ? 4 : 2));
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const orbCanvas = useRef<HTMLCanvasElement>(null);
   const orbUpdate = useRef<() => void>(() => {});
+  const histRef = useRef<string[]>([typeof window !== 'undefined' ? ((window.location.hash||'').slice(1) && FILES.some(f=>f.id===(window.location.hash||'').slice(1)) ? (window.location.hash||'').slice(1) : 'welcome') : 'welcome']);
+  const histIdxRef = useRef(0);
+  const termRef = useRef<HTMLDivElement>(null);
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
   const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
-  const logo = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
-  const avatar = process.env.PUBLIC_URL + (isDark ? "/jmh-light.png" : "/jmh.png");
 
-  const go = useCallback((id: string) => {
+  const go = useCallback((id: string, pushHist = true) => {
+    setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setActive(id);
-    try {
-      window.history.replaceState(null, "", "#" + id);
-    } catch {
-      /* ignore */
+    if (pushHist) {
+      const base = histRef.current.slice(0, histIdxRef.current + 1);
+      if (base[base.length - 1] !== id) {
+        const next = [...base, id];
+        histRef.current = next;
+        histIdxRef.current = next.length - 1;
+      }
     }
+    try { window.history.replaceState(null, "", "#" + id); } catch { /* ignore */ }
+  }, []);
+
+  const closeTab = useCallback((id: string) => {
+    setOpenTabs((prev) => {
+      const next = prev.filter((x) => x !== id);
+      setActive((cur) => {
+        if (cur !== id) return cur;
+        const idx = prev.indexOf(id);
+        const fallback = next[idx] || next[idx - 1] || "";
+        if (fallback) {
+          try { window.history.replaceState(null, "", "#" + fallback); } catch {}
+        } else {
+          try { window.history.replaceState(null, "", window.location.pathname); } catch {}
+        }
+        return fallback;
+      });
+      return next;
+    });
   }, []);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [active]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "p") { e.preventDefault(); setPicker("commands"); }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); setPicker("commands"); }
+      if (mod && e.key === ",") { e.preventDefault(); setPicker("settings"); }
+      if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); setSideOpen((v) => !v); }
+      if (mod && e.key === "`") { e.preventDefault(); setCollapsed(false); setPanelTab("terminal"); }
+      if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); if (active) closeTab(active); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, closeTab]);
 
   useEffect(() => {
     const hide = () => {
@@ -438,6 +536,15 @@ export default function VSCodePortfolio() {
       /* ignore */
     }
   }, [iconIndex]);
+
+  useEffect(() => { try { localStorage.setItem("vs.active", JSON.stringify(active)); } catch {} }, [active]);
+  useEffect(() => { try { localStorage.setItem("vs.tabs", JSON.stringify(openTabs)); } catch {} }, [openTabs]);
+  useEffect(() => { try { localStorage.setItem("vs.side", JSON.stringify(sideOpen)); } catch {} }, [sideOpen]);
+  useEffect(() => { try { localStorage.setItem("vs.col", JSON.stringify(collapsed)); } catch {} }, [collapsed]);
+  useEffect(() => { try { localStorage.setItem("vs.nav", JSON.stringify(showNav)); } catch {} }, [showNav]);
+  useEffect(() => { try { localStorage.setItem("vs.panelTab", JSON.stringify(panelTab)); } catch {} }, [panelTab]);
+  useEffect(() => { try { localStorage.setItem("vs.eol", JSON.stringify(eol)); } catch {} }, [eol]);
+  useEffect(() => { try { localStorage.setItem("vs.spaces", JSON.stringify(spaces)); } catch {} }, [spaces]);
 
   // Typing tagline
   useEffect(() => {
@@ -710,101 +817,210 @@ export default function VSCodePortfolio() {
     }
   }
 
+  const pushStatus = (msg: string) => {
+    setStatus(msg);
+    window.setTimeout(() => setStatus((s) => (s === msg ? "Ready" : s)), 1800);
+  };
+
   const persistReset = () => {
     setThemeIndex(0);
     setIconIndex(0);
+    setCollapsed(true);
+    setSideOpen(true);
+    setShowNav(true);
+    setPanelTab("terminal");
+    setEol("LF");
+    setSpaces(2);
+    try {
+      ["thI","icI","vs.active","vs.tabs","vs.side","vs.col","vs.nav","vs.panelTab","vs.eol","vs.spaces"].forEach((k)=>localStorage.removeItem(k));
+    } catch {}
+    pushStatus("Appearance reset to defaults");
   };
 
+  const goBack = () => {
+    const ni = Math.max(0, histIdxRef.current - 1);
+    histIdxRef.current = ni;
+    const id = histRef.current[ni];
+    if (id) { setActive(id); setOpenTabs((p)=> p.includes(id)?p:[...p,id]); try{window.history.replaceState(null,"","#"+id);}catch{} pushStatus("Back"); }
+  };
+  const goForward = () => {
+    const ni = Math.min(histRef.current.length - 1, histIdxRef.current + 1);
+    histIdxRef.current = ni;
+    const id = histRef.current[ni];
+    if (id) { setActive(id); setOpenTabs((p)=> p.includes(id)?p:[...p,id]); try{window.history.replaceState(null,"","#"+id);}catch{} pushStatus("Forward"); }
+  };
+
+  const copyText = async (label: string, value: string) => {
+    try { await navigator.clipboard.writeText(value); pushStatus(`${label} copied`); }
+    catch { pushStatus(`Could not copy ${label.toLowerCase()}`); }
+  };
+
+  const commands: [string, string, () => void][] = [
+    ["Show All Commands", "Command Palette", () => setPicker("commands")],
+    ["Go to File...", "Navigation", () => setPicker("commands")],
+    ["Open Welcome", "File", () => go("welcome")],
+    ["Open Projects", "File", () => go("projects")],
+    ["Open Supportive Projects", "File", () => go("supportive")],
+    ["Open Tech Stack", "File", () => go("tech")],
+    ["Open GitHub Log", "File", () => go("github")],
+    ["Open About", "File", () => go("about")],
+    ["Open Contact", "File", () => go("contact")],
+    ["Close Active Editor", "File", () => { if (active) closeTab(active); }],
+    ["Close All Editors", "File", () => { setOpenTabs([]); setActive(""); pushStatus("All editors closed"); }],
+    ["Toggle Primary Side Bar", "View", () => setSideOpen((v) => !v)],
+    ["Toggle Panel", "View", () => setCollapsed((v) => !v)],
+    ["Toggle Navigation Arrows", "View", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
+    ["Focus Terminal", "Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal focused"); }],
+    ["Clear Terminal", "Terminal", () => { setOut([]); pushStatus("Terminal cleared"); }],
+    ["Preferences: Color Theme", "Preferences", () => setPicker("theme")],
+    ["Preferences: File Icon Theme", "Preferences", () => setPicker("icons")],
+    ["Preferences: Open Settings", "Preferences", () => setPicker("settings")],
+    ["Preferences: Profiles", "Preferences", () => setPicker("profiles")],
+    ["Reset Appearance", "Preferences", () => persistReset()],
+    ["Go Back", "Go", () => goBack()],
+    ["Go Forward", "Go", () => goForward()],
+    ["Download Resume", "Help", () => { window.open(SOCIALS.resume, "_blank"); pushStatus("Resume download started"); }],
+    ["Open GitHub Profile", "Help", () => { window.open(SOCIALS.github, "_blank"); }],
+  ];
+
+  const settingsItems: [string, string, () => void][] = [
+    [`Side Bar: ${sideOpen ? "Visible" : "Hidden"}`, "Workbench", () => { setSideOpen((v)=>!v); pushStatus("Side bar toggled"); }],
+    [`Panel: ${collapsed ? "Hidden" : "Visible"}`, "Workbench", () => { setCollapsed((v)=>!v); pushStatus("Panel toggled"); }],
+    [`Navigation Arrows: ${showNav ? "Visible" : "Hidden"}`, "Workbench", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
+    [`Color Theme: ${(THEMES[themeIndex] ?? THEMES[0])[0]}`, "Appearance", () => setPicker("theme")],
+    [`File Icon Theme: ${(ICON_THEMES[iconIndex] ?? ICON_THEMES[0])[0]}`, "Appearance", () => setPicker("icons")],
+    [`End of Line: ${eol}`, "Editor", () => { setEol((v)=> v==="LF"?"CRLF":"LF"); pushStatus("EOL changed"); }],
+    [`Tab Size: ${spaces} Spaces`, "Editor", () => { setSpaces((s)=> s===2?4:2); pushStatus("Tab size changed"); }],
+    ["Reset Appearance", "Workbench", () => persistReset()],
+  ];
+
+  const profileItems: [string, string, () => void][] = [
+    ["Default (Justine)", "Profiles", () => { pushStatus("Profile: Default (Justine)"); setPicker(null); }],
+    ["Guest Profile", "Profiles", () => { pushStatus("Profile: Guest (preview)"); setPicker(null); }],
+    ["Export Profile...", "Profiles", () => { window.open(SOCIALS.resume, "_blank"); setPicker(null); }],
+  ];
+
   return (
-    <div className={`win${collapsed ? " col" : ""}`} id="win">
+    <div className={`win${collapsed ? " col" : ""}${!sideOpen ? " side-off" : ""}`} id="win">
       <div className="title">
-        <div className="dots">
-          <i style={{ background: "#ff5f57" }} />
-          <i style={{ background: "#febc2e" }} />
-          <i style={{ background: "#28c840" }} />
+        <div className="title-left">
+          <img className="vscode-mark" src={process.env.PUBLIC_URL + "/favicon.png"} alt="" onError={(e)=>{(e.currentTarget.style.display='none')}} />
+          {titleMenu && <div style={{position:'fixed',inset:0,zIndex:49}} onMouseDown={() => setTitleMenu(null)} />}
+          <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
+            {[
+              ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => active && closeTab(active)], ["Close All Editors", () => { setOpenTabs([]); setActive(""); }], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
+              ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
+              ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
+              ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
+              ["Go", [["Back", goBack], ["Forward", goForward], ["Go to File...", () => setPicker("commands")]]],
+              ["Run", [["Open Terminal", () => { setCollapsed(false); setPanelTab("terminal"); }], ["Run contact.sh", () => { go("contact"); setCollapsed(false); setPanelTab("terminal"); runCommand("contact"); }]]],
+              ["Terminal", [["New Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal ready"); }], ["Clear Terminal", () => { setOut([]); pushStatus("Terminal cleared"); }], ["Run help", () => { setCollapsed(false); setPanelTab("terminal"); runCommand("help"); }]]],
+              ["Help", [["Open GitHub", () => window.open(SOCIALS.github, "_blank")], ["Open LinkedIn", () => window.open(SOCIALS.linkedin, "_blank")], ["About Portfolio", () => go("about")]]],
+            ].map(([label, items]) => (
+              <div className={"menu-item" + (titleMenu === label ? " open" : "")} key={label as string}>
+                <span onClick={() => setTitleMenu((m) => (m === label ? null : (label as string)))} onMouseEnter={() => titleMenu && setTitleMenu(label as string)}>{label as string}</span>
+                {titleMenu === label && (
+                  <div className="menu-drop">
+                    {(items as [string, () => void][]).map(([name, fn]) => (
+                      <button key={name} onClick={() => { fn(); setTitleMenu(null); }}>{name}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="menu">
-          <span>File</span>
-          <span>Edit</span>
-          <span>View</span>
-          <span>Go</span>
-          <span>Run</span>
-          <span>Terminal</span>
-          <span>Help</span>
+        <div className="cmd-wrap">
+          {showNav && (
+            <>
+              <button className="nav-arrow" aria-label="Back" title="Back" onClick={goBack}><ArrowLeft size={16} strokeWidth={1.6} /></button>
+              <button className="nav-arrow" aria-label="Forward" title="Forward" onClick={goForward}><ArrowRight size={16} strokeWidth={1.6} /></button>
+            </>
+          )}
+          <button className="cmd" title="Search justine-hilario (Ctrl+P)" onClick={() => setPicker("commands")}>
+            <Search size={14} strokeWidth={1.8} className="cmd-ic" />
+            <span className="cmd-tx">justine-hilario</span>
+          </button>
         </div>
-        <div className="cmd">{file.n} — justine-hilario</div>
+        <div className="title-right">
+          <button className="ticon" title="Toggle Primary Side Bar" onClick={() => setSideOpen((v) => !v)}> 
+            <PanelLeft size={16} strokeWidth={1.6} />
+          </button>
+          <button className="ticon" title="Toggle Panel" onClick={() => setCollapsed((c)=>!c)}>
+            <PanelBottom size={16} strokeWidth={1.6} />
+          </button>
+          <div className="win-controls" aria-hidden="true">
+            <span className="wc-min">&#x2014;</span><span className="wc-max">&#x25A1;</span><span className="wc-x">&#x2715;</span>
+          </div>
+        </div>
       </div>
 
       <nav className="act">
-        {FILES.map((f) => (
-          <button
-            key={f.id}
-            className={active === f.id ? "on" : undefined}
-            title={f.n}
-            onClick={() => go(f.id)}
-          >
-            <Icon d={f.a} cls="" />
-          </button>
-        ))}
-        <div
-          className="gear"
-          title="Settings"
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenu((m) => !m);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
+        <div className="act-top">
+          {FILES.map((f) => (
+            <button
+              key={f.id}
+              className={active === f.id && openTabs.includes(f.id) ? "on" : undefined}
+              title={f.n}
+              onClick={() => { if (active === f.id && sideOpen) setSideOpen(false); else { setSideOpen(true); go(f.id); } }}
+            >
+              <Icon d={f.a} cls="" />
+            </button>
+          ))}
+        </div>
+        <div className="act-bottom">
+          <div className="act-btn" title="Accounts" role="button" tabIndex={0} aria-label="Accounts">
+            <CircleUserRound size={24} strokeWidth={1.5} />
+          </div>
+          <div
+            className={"act-btn gear" + (menu ? " active" : "")}
+            title="Manage"
+            role="button"
+            tabIndex={0}
+            aria-label="Manage"
+            onClick={(e) => {
+              e.stopPropagation();
               setMenu((m) => !m);
-            }
-          }}
-        >
-          <Icon d={PATHS.gear} cls="" />
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setMenu((m) => !m);
+              }
+            }}
+          >
+            <Settings size={24} strokeWidth={1.5} />
+          </div>
         </div>
       </nav>
 
       {menu && (
         <>
           <div style={{ position: "fixed", inset: 0, zIndex: 39 }} onClick={() => setMenu(false)} />
-          <div className="cmenu on" style={{ left: 54, bottom: 40, top: "auto", right: "auto" }}>
-            <div
-              onClick={() => {
-                setPicker("theme");
-                setMenu(false);
-              }}
-            >
-              Color Theme
-            </div>
-            <div
-              onClick={() => {
-                setPicker("icons");
-                setMenu(false);
-              }}
-            >
-              File Icon Theme
-            </div>
+          <div className="cmenu on" style={{ left: 52, bottom: 36, top: "auto", right: "auto" }}>
+            <div onClick={() => { setPicker("commands"); setMenu(false); }}>Command Palette...</div>
             <div className="sep" />
-            <div
-              onClick={() => {
-                persistReset();
-                setMenu(false);
-              }}
-            >
-              Reset Appearance
-            </div>
+            <div onClick={() => { setPicker("profiles"); setMenu(false); }}>Profiles</div>
+            <div onClick={() => { setPicker("settings"); setMenu(false); }}>Settings</div>
+            <div onClick={() => { setPicker("theme"); setMenu(false); }}>Themes</div>
+            <div className="sep" />
+            <div onClick={() => { setPicker("theme"); setMenu(false); }}>Color Theme</div>
+            <div onClick={() => { setPicker("icons"); setMenu(false); }}>File Icon Theme</div>
+            <div className="sep" />
+            <div onClick={() => { persistReset(); setMenu(false); }}>Reset Appearance</div>
           </div>
         </>
       )}
 
       <aside className="side">
-        <h6>EXPLORER</h6>
+        <div className="side-head">
+          <h6>Explorer</h6>
+          <span className="side-dots" aria-hidden="true">···</span>
+        </div>
         <div className="tree">
           <div className="root">
             <Icon d={PATHS.chev} cls="s" />
-            JUSTINE-PORTFOLIO
+            <span className="root-name">JUSTINE-PORTFOLIO</span>
           </div>
           {DIRS.map((d) => (
             <div key={d}>
@@ -822,7 +1038,7 @@ export default function VSCodePortfolio() {
                 {FILES.filter((f) => f.d === d).map((f) => (
                   <button
                     key={f.id}
-                    className={"f" + (active === f.id ? " on" : "")}
+                    className={"f" + (active === f.id && openTabs.includes(f.id) ? " on" : "")}
                     onClick={() => go(f.id)}
                   >
                     <FileIcon f={f} />
@@ -844,29 +1060,56 @@ export default function VSCodePortfolio() {
 
       <div className="main">
         <div className="tabs">
-          {FILES.map((f) => (
-            <button
-              key={f.id}
-              className={"tab" + (active === f.id ? " on" : "")}
-              onClick={() => go(f.id)}
-            >
-              <FileIcon f={f} />
-              {f.n}
-              <span className="x">×</span>
-            </button>
-          ))}
+          {openTabs.map((id) => {
+            const f = FILES.find((x) => x.id === id);
+            if (!f) return null;
+            return (
+              <button
+                key={f.id}
+                className={"tab" + (active === f.id ? " on" : "")}
+                onClick={() => go(f.id)}
+                onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id); } }}
+                title={f.n}
+              >
+                <FileIcon f={f} />
+                <span className="tab-name">{f.n}</span>
+                <span
+                  className="x"
+                  role="button"
+                  aria-label={`Close ${f.n}`}
+                  title="Close (Ctrl+W)"
+                  onClick={(e) => { e.stopPropagation(); closeTab(f.id); }}
+                >
+                  ×
+                </span>
+              </button>
+            );
+          })}
         </div>
         <div className="crumb">
-          justine-portfolio › {file.d} › <FileIcon f={file} />
-          {file.n}
+          {openTabs.includes(active) ? (
+            <>justine-portfolio &rsaquo; {file.d} &rsaquo; <FileIcon f={file} />{file.n}</>
+          ) : (
+            <span className="cm">justine-portfolio</span>
+          )}
         </div>
 
         <div className="scroll" ref={scrollRef}>
           <div className="wrap">
             <div className="gut">{GUT}</div>
 
+            {openTabs.length === 0 && (
+              <section className="pane on empty-pane">
+                <div className="empty-editor">
+                  <div className="empty-watermark">JMH</div>
+                  <p>Show All Commands <span>Ctrl+Shift+P</span></p>
+                  <p>Go to File <span>Ctrl+P</span></p>
+                  <p>Open File from Explorer</p>
+                </div>
+              </section>
+            )}
             {/* WELCOME */}
-            <section className={"pane" + (active === "welcome" ? " on" : "")} id="welcome">
+            <section className={"pane" + (active === "welcome" && openTabs.includes("welcome") ? " on" : "")} id="welcome">
               <div className="hero">
                 <div>
                   <div className="cm">
@@ -929,7 +1172,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* PROJECTS */}
-            <section className={"pane" + (active === "projects" ? " on" : "")} id="projects">
+            <section className={"pane" + (active === "projects" && openTabs.includes("projects") ? " on" : "")} id="projects">
               <ProjectsPane
                 projects={MAIN_PROJECTS}
                 title="projects"
@@ -941,7 +1184,7 @@ export default function VSCodePortfolio() {
 
             {/* SUPPORTIVE */}
             <section
-              className={"pane" + (active === "supportive" ? " on" : "")}
+              className={"pane" + (active === "supportive" && openTabs.includes("supportive") ? " on" : "")}
               id="supportive"
             >
               <ProjectsPane
@@ -954,7 +1197,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* TECH */}
-            <section className={"pane tech" + (active === "tech" ? " on" : "")} id="tech">
+            <section className={"pane tech" + (active === "tech" && openTabs.includes("tech") ? " on" : "")} id="tech">
               <div className="head">
                 <div>
                   <div className="cm">
@@ -1002,7 +1245,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* GITHUB */}
-            <section className={"pane" + (active === "github" ? " on" : "")} id="github">
+            <section className={"pane" + (active === "github" && openTabs.includes("github") ? " on" : "")} id="github">
               <div className="head">
                 <div className="gh">
                   <div className="ghi">
@@ -1094,7 +1337,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* ABOUT */}
-            <section className={"pane md" + (active === "about" ? " on" : "")} id="about">
+            <section className={"pane md" + (active === "about" && openTabs.includes("about") ? " on" : "")} id="about">
               <h1># About me</h1>
               <div className="q">
                 Full Stack Developer from Bulacan, Philippines, building internal and client-facing
@@ -1217,7 +1460,7 @@ export default function VSCodePortfolio() {
             </section>
 
             {/* CONTACT */}
-            <section className={"pane" + (active === "contact" ? " on" : "")} id="contact">
+            <section className={"pane" + (active === "contact" && openTabs.includes("contact") ? " on" : "")} id="contact">
               <div className="cm">
                 #!/usr/bin/env bash
                 <br /># Let’s build something together.
@@ -1295,32 +1538,22 @@ export default function VSCodePortfolio() {
 
       <div className="panel">
         <div className="pt">
-          <span>PROBLEMS</span>
-          <span>OUTPUT</span>
-          <b>TERMINAL</b>
+          <span className={panelTab === "problems" ? "on" : ""} onClick={() => { setPanelTab("problems"); setCollapsed(false); }}>PROBLEMS</span>
+          <span className={panelTab === "output" ? "on" : ""} onClick={() => { setPanelTab("output"); setCollapsed(false); }}>OUTPUT</span>
+          <span className={panelTab === "terminal" ? "on" : ""} onClick={() => { setPanelTab("terminal"); setCollapsed(false); }}>TERMINAL</span>
           <div className="ic">
-            <button title="New terminal">
-              <svg className="i s" viewBox="0 0 24 24">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
+            <button title="New terminal" onClick={() => { setCollapsed(false); setPanelTab("terminal"); setOut((o)=>[...o,{t:"--- new terminal ---", c:"cm"}]); pushStatus("New terminal"); }}>
+              <Plus size={16} strokeWidth={1.6} />
             </button>
-            <button id="clr" title="Clear" onClick={() => setOut([])}>
-              <svg className="i s" viewBox="0 0 24 24">
-                <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-              </svg>
+            <button id="clr" title="Clear" onClick={() => { setOut([]); pushStatus("Terminal cleared"); }}>
+              <Trash2 size={16} strokeWidth={1.6} />
             </button>
             <button title="Toggle panel" onClick={() => setCollapsed((c) => !c)}>
-              <svg className="i s" viewBox="0 0 24 24">
-                <path d={collapsed ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-              </svg>
+              {collapsed ? <ChevronUp size={16} strokeWidth={1.6} /> : <ChevronDown size={16} strokeWidth={1.6} />}
             </button>
           </div>
         </div>
-        <div className="term">
-          <div>
-            <b>Welcome to Justine M. Hilario’s portfolio terminal.</b>
-          </div>
-          <div className="cm">Type "help" to see commands, or "ls" to list files.</div>
+        <div className="term" ref={termRef} style={{ display: panelTab === "terminal" ? "block" : "none" }}>
           <div id="out">
             {out.map((o, i) => (
               <div key={i} className={o.c}>
@@ -1328,7 +1561,7 @@ export default function VSCodePortfolio() {
               </div>
             ))}
           </div>
-          <div>
+          <div className="term-line">
             <b>justine@portfolio:~$</b>{" "}
             <input
               value={termVal}
@@ -1337,6 +1570,7 @@ export default function VSCodePortfolio() {
                 if (e.key !== "Enter") return;
                 runCommand(termVal);
                 setTermVal("");
+                setTimeout(() => { if (termRef.current) termRef.current.scrollTop = termRef.current.scrollHeight; }, 0);
               }}
               placeholder="type a command..."
               autoComplete="off"
@@ -1344,34 +1578,68 @@ export default function VSCodePortfolio() {
             />
           </div>
         </div>
+        <div className="term panel-pad" style={{ display: panelTab === "problems" ? "block" : "none" }}>
+          <div className="cm">No problems have been detected in the workspace.</div>
+        </div>
+        <div className="term panel-pad" style={{ display: panelTab === "output" ? "block" : "none" }}>
+          <div><b>[portfolio]</b> Active file: {file.n}</div>
+          <div><b>[portfolio]</b> Theme: {(THEMES[themeIndex] ?? THEMES[0])[0]}</div>
+          <div><b>[portfolio]</b> Icons: {(ICON_THEMES[iconIndex] ?? ICON_THEMES[0])[0]}</div>
+          <div><b>[portfolio]</b> Status: {status}</div>
+        </div>
       </div>
 
       <div className="foot">
         <div>
-          <span>⑂ main*</span>
-          <span>⊘ 0 errors · 0 warnings</span>
+          <button className="fb fb-btn" onClick={() => { window.open(SOCIALS.github, "_blank"); }} title="Open GitHub">&#x2387; main*</button>
+          <button className="fb fb-btn" onClick={() => setPanelTab("problems")} title="Problems">&#x2298; 0  &#x26A0; 0</button>
+          <span className="fb status-msg">{status}</span>
         </div>
         <div>
-          <span>{file.l}</span>
-          <span>UTF-8</span>
-          <span>((•)) open to work</span>
-          <svg className="i s" viewBox="0 0 24 24">
-            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
-          </svg>
-          <span>© 2026 Justine M. Hilario</span>
+          <span className="fb">Ln 1, Col 1</span>
+          <button className="fb fb-btn" onClick={() => { setSpaces((s)=> s===2?4:2); pushStatus("Tab size changed"); }} title="Select Indentation">Spaces: {spaces}</button>
+          <span className="fb">UTF-8</span>
+          <button className="fb fb-btn" onClick={() => { setEol((v)=> v==="LF"?"CRLF":"LF"); pushStatus("End of line changed"); }} title="Select End of Line Sequence">{eol}</button>
+          <button className="fb fb-btn" id="lang" onClick={() => setPicker("commands")} title="Select Language Mode">{`{ } ${file.l}`}</button>
+          <button className="fb fb-btn" onClick={() => pushStatus("Prettier: formatting ready")} title="Prettier">Prettier</button>
+          <button className="fb fb-btn" onClick={() => pushStatus("No new notifications")} title="Notifications">&#x1F514;</button>
         </div>
       </div>
 
-      {picker && (
+      {picker && (picker === "theme" || picker === "icons") && (
         <Picker
-          title={picker === "theme" ? "Select Color Theme" : "Select File Icon Theme"}
-          items={picker === "theme" ? THEMES.map((t) => [t[0], t[1]] as [string, string]) : ICON_THEMES}
+          title={picker === "theme" ? "Select Color Theme (Up/Down to Preview)" : "Select File Icon Theme"}
+          items={(picker === "theme" ? THEMES : ICON_THEMES) as unknown as [string, string][]}
           current={picker === "theme" ? themeIndex : iconIndex}
           onPick={(i) => {
-            if (picker === "theme") setThemeIndex(i);
-            else setIconIndex(i);
+            if (picker === "theme") { setThemeIndex(i); pushStatus(`Theme: ${THEMES[i][0]}`); }
+            else { setIconIndex(i); pushStatus(`Icon theme: ${ICON_THEMES[i][0]}`); }
             setPicker(null);
           }}
+          onCancel={() => setPicker(null)}
+        />
+      )}
+      {picker && picker === "commands" && (
+        <ActionPicker
+          title="Type a command or file name"
+          items={commands}
+          onPick={(fn) => { fn(); setPicker(null); }}
+          onCancel={() => setPicker(null)}
+        />
+      )}
+      {picker && picker === "settings" && (
+        <ActionPicker
+          title="Search settings"
+          items={settingsItems}
+          onPick={(fn) => { fn(); }}
+          onCancel={() => setPicker(null)}
+        />
+      )}
+      {picker && picker === "profiles" && (
+        <ActionPicker
+          title="Select a Profile"
+          items={profileItems}
+          onPick={(fn) => { fn(); }}
           onCancel={() => setPicker(null)}
         />
       )}
