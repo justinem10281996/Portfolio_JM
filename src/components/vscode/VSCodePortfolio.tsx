@@ -433,7 +433,7 @@ export default function VSCodePortfolio() {
         const tt = tabs.length ? tabs : [a];
         return { tabs: tt, active: tt.includes(a) ? a : tt[0] } as PaneState;
       }).filter((p: PaneState) => p.tabs.length > 0);
-      if (ps.length) return ps.slice(0, 3);
+      if (ps.length) return ps.slice(0, 4);
     }
     const a1 = initActive(); const t1 = initTabs();
     const t2 = (load<unknown>("vs.tabs2", []) as any);
@@ -447,15 +447,17 @@ export default function VSCodePortfolio() {
     return panesInit;
   };
   const [panes, setPanes] = useState<PaneState[]>(initPanes);
-  const [focusedPane, setFocusedPane] = useState<1 | 2>(1);
-  const [splitPct, setSplitPct] = useState<number>(() => {
-    const v = load<number>("vs.splitPct", 50);
-    return typeof v === "number" && v >= 20 && v <= 80 ? v : 50;
+  const [focusedPane, setFocusedPane] = useState<number>(0);
+  const [splitSizes, setSplitSizes] = useState<number[]>(() => {
+    const v = load<unknown>("vs.splitSizes", []);
+    return Array.isArray(v) ? (v.filter((n:any)=>typeof n==='number' && n>=15 && n<=85) as number[]) : [];
   });
   const [editorMenu, setEditorMenu] = useState(false);
-  const splitDrag = useRef<{startX:number,startPct:number,wrapW:number}|null>(null);
+  const splitDrag = useRef<{idx:number,startX:number,sizes:number[],wrapW:number}|null>(null);
+  const [pinned, setPinned] = useState<Record<string, boolean>>(() => load("vs.pinned", {}));
   const split = panes.length > 1;
 
+  const focused = Math.min(focusedPane, Math.max(0, panes.length - 1));
   const pane0 = panes[0] ?? {tabs:["welcome"],active:"welcome"};
   const pane1 = panes[1] ?? {tabs:[],active:"welcome"};
   const openTabs = pane0.tabs;
@@ -463,18 +465,16 @@ export default function VSCodePortfolio() {
   const openTabs2 = pane1.tabs;
   const active2 = pane1.active;
 
-  const setOpenTabs = (up: string[] | ((p: string[]) => string[])) => {
-    setPanes((prev) => prev.map((p,i)=> i===0 ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
+  const setPaneTabs = (idx: number, up: string[] | ((p: string[]) => string[])) => {
+    setPanes((prev) => prev.map((p,i)=> i===idx ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
   };
-  const setActive = (up: string | ((p: string) => string)) => {
-    setPanes((prev) => prev.map((p,i)=> i===0 ? { ...p, active: typeof up === 'function' ? (up as any)(p.active) : up } : p));
+  const setPaneActive = (idx: number, up: string | ((p: string) => string)) => {
+    setPanes((prev) => prev.map((p,i)=> i===idx ? { ...p, active: typeof up === 'function' ? (up as any)(p.active) : up } : p));
   };
-  const setOpenTabs2 = (up: string[] | ((p: string[]) => string[])) => {
-    setPanes((prev) => prev.map((p,i)=> i===1 ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
-  };
-  const setActive2 = (up: string | ((p: string) => string)) => {
-    setPanes((prev) => prev.map((p,i)=> i===1 ? { ...p, active: typeof up === 'function' ? (up as any)(p.active) : up } : p));
-  };
+  const setOpenTabs = (up: string[] | ((p: string[]) => string[])) => setPaneTabs(0, up);
+  const setActive = (up: string | ((p: string) => string)) => setPaneActive(0, up);
+  const setOpenTabs2 = (up: string[] | ((p: string[]) => string[])) => setPaneTabs(1, up);
+  const setActive2 = (up: string | ((p: string) => string)) => setPaneActive(1, up);
   const setSplit = (v: boolean | ((p:boolean)=>boolean)) => {
     setPanes((prev) => {
       const want = typeof v === "function" ? (v as any)(prev.length > 1) : v;
@@ -482,7 +482,7 @@ export default function VSCodePortfolio() {
       if (!want && prev.length > 1) return [prev[0]];
       return prev;
     });
-    if (!(typeof v === "function" ? false : v)) setFocusedPane(1);
+    if (!(typeof v === "function" ? false : v)) setFocusedPane(0);
   };
   const [minimized, setMinimized] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -514,7 +514,7 @@ export default function VSCodePortfolio() {
     return v === "problems" || v === "output" || v === "terminal" ? v : "terminal";
   });
   const [titleMenu, setTitleMenu] = useState<string | null>(null);
-  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number; pane: 1 | 2 } | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number; pane: number } | null>(null);
   const [status, setStatus] = useState("Ready");
   const [isMax, setIsMax] = useState(true);
   const [eol, setEol] = useState<"LF" | "CRLF">(() => (load<string>("vs.eol", "LF") === "CRLF" ? "CRLF" : "LF"));
@@ -526,44 +526,35 @@ export default function VSCodePortfolio() {
   const histRef = useRef<string[]>([typeof window !== 'undefined' ? ((window.location.hash||'').slice(1) && FILES.some(f=>f.id===(window.location.hash||'').slice(1)) ? (window.location.hash||'').slice(1) : 'welcome') : 'welcome']);
   const histIdxRef = useRef(0);
   const termRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<string[]>(openTabs);
-  const tabs2Ref = useRef<string[]>(openTabs2);
-  const activeRef = useRef(active);
-  const active2Ref = useRef(active2);
-  const splitRef = useRef(split);
-  useEffect(() => { tabsRef.current = openTabs; }, [openTabs]);
-  useEffect(() => { tabs2Ref.current = openTabs2; }, [openTabs2]);
-  useEffect(() => { activeRef.current = active; }, [active]);
-  useEffect(() => { active2Ref.current = active2; }, [active2]);
-  useEffect(() => { splitRef.current = split; }, [split]);
+
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
   const file2 = FILES.find((f) => f.id === active2) ?? file;
   const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
   const logoSrc = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
   const focusedFile = focusedPane === 2 && split ? file2 : file;
-  const splitEditorRight = () => {
-    const current = active || openTabs[0] || "welcome";
-    setOpenTabs((prev) => (prev.includes(current) ? prev : [...prev, current]));
-    setOpenTabs2((prev) => (prev.length ? prev : [current]));
-    setActive2(current);
-    setSplit(true);
-    setFocusedPane(2);
-    pushStatus("Split editor right");
+  const splitEditor = (count?: number) => {
+    setPanes((prev) => {
+      let next = [...prev];
+      const target = count ? Math.min(4, Math.max(1, count)) : Math.min(4, prev.length + 1);
+      while (next.length < target) {
+        const base = next[Math.min(focused, next.length - 1)] || next[0];
+        const id = base.active || base.tabs[0] || "welcome";
+        next = [...next, { tabs: [id], active: id }];
+      }
+      if (count && target < next.length) next = next.slice(0, target);
+      return next;
+    });
+    setSplitSizes([]);
+    setFocusedPane((f) => Math.min(f + 1, 3));
+    pushStatus(count ? `Editor layout: ${count} groups` : "Split editor");
   };
+  const splitEditorRight = () => splitEditor();
 
-  const go = useCallback((id: string, pushHist = true, pane?: 1 | 2) => {
-    const p = pane ?? (splitRef.current ? focusedPane : 1);
-    if (p === 2) {
-      setOpenTabs2((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      setActive2(id);
-      setFocusedPane(2);
-      setSplit(true);
-    } else {
-      setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      setActive(id);
-      setFocusedPane(1);
-    }
+  const go = useCallback((id: string, pushHist = true, paneNo?: number) => {
+    const idx = typeof paneNo === 'number' ? paneNo : (panes.length > 1 ? focused : 0);
+    setPanes((prev) => prev.map((p, i) => i === idx ? { tabs: p.tabs.includes(id) ? p.tabs : [...p.tabs, id], active: id } : p));
+    setFocusedPane(idx);
     if (pushHist) {
       const base = histRef.current.slice(0, histIdxRef.current + 1);
       if (base[base.length - 1] !== id) {
@@ -573,28 +564,27 @@ export default function VSCodePortfolio() {
       }
     }
     try { window.history.replaceState(null, "", "#" + id); } catch { /* ignore */ }
-  }, [focusedPane]);
+  }, [focused, panes.length]);
 
-  const closeTab = useCallback((id: string, paneNo?: 1 | 2) => {
-    const p = paneNo ?? (splitRef.current ? focusedPane : 1);
-    const idxPane = p === 2 ? 1 : 0;
+  const closeTab = useCallback((id: string, paneNo?: number) => {
+    const idxPane = typeof paneNo === 'number' ? paneNo : focused;
     setPanes((prev) => {
       const curPane = prev[idxPane];
       if (!curPane) return prev;
       const nextTabs = curPane.tabs.filter((x) => x !== id);
       const i = curPane.tabs.indexOf(id);
       const nextActive = curPane.active === id ? (nextTabs[i] || nextTabs[i - 1] || "") : curPane.active;
-      const next = [...prev];
+      let next = [...prev];
       if (nextTabs.length === 0) {
         next.splice(idxPane, 1);
-        if (!next.length) next.push({ tabs: ["welcome"], active: "welcome" });
-        setFocusedPane(1);
-        return next;
+        if (!next.length) next = [{ tabs: ["welcome"], active: "welcome" }];
+      } else {
+        next[idxPane] = { tabs: nextTabs, active: nextActive || nextTabs[0] };
       }
-      next[idxPane] = { tabs: nextTabs, active: nextActive || nextTabs[0] };
       return next;
     });
-  }, [focusedPane]);
+    setFocusedPane((f) => Math.max(0, Math.min(f, panes.length - 1)));
+  }, [focused, panes.length]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -619,12 +609,12 @@ export default function VSCodePortfolio() {
       if (mod && e.key === ",") { e.preventDefault(); setPicker("settings"); }
       if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); setSideOpen((v) => !v); }
       if (mod && e.key === "`") { e.preventDefault(); setCollapsed(false); setPanelTab("terminal"); }
-      if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); const pane = split ? focusedPane : 1; const a = pane===2 ? active2 : active; if (a) closeTab(a, pane); }
+      if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); const a = panes[focused]?.active; if (a) closeTab(a, focused); }
       if (mod && e.key === "\\") { e.preventDefault(); splitEditorRight(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, active2, closeTab, focusedPane, split]);
+  }, [panes, closeTab, focused, split]);
 
   useEffect(() => {
     const hide = () => {
@@ -671,8 +661,7 @@ export default function VSCodePortfolio() {
 
   useEffect(() => { try { localStorage.setItem("vs.active", JSON.stringify(active)); } catch {} }, [active]);
   useEffect(() => { try { localStorage.setItem("vs.tabs", JSON.stringify(openTabs)); } catch {} }, [openTabs]);
-  useEffect(() => { try { localStorage.setItem("vs.active2", JSON.stringify(active2)); } catch {} }, [active2]);
-  useEffect(() => { try { localStorage.setItem("vs.tabs2", JSON.stringify(openTabs2)); } catch {} }, [openTabs2]);
+
   useEffect(() => { try { localStorage.setItem("vs.side", JSON.stringify(sideOpen)); } catch {} }, [sideOpen]);
   useEffect(() => { try { localStorage.setItem("vs.col", JSON.stringify(collapsed)); } catch {} }, [collapsed]);
   useEffect(() => { try { localStorage.setItem("vs.nav", JSON.stringify(showNav)); } catch {} }, [showNav]);
@@ -689,15 +678,20 @@ export default function VSCodePortfolio() {
   useEffect(() => { try { localStorage.setItem("vs.showTimeline", JSON.stringify(showTimeline)); } catch {} }, [showTimeline]);
   useEffect(() => { try { localStorage.setItem("vs.showNpmScripts", JSON.stringify(showNpmScripts)); } catch {} }, [showNpmScripts]);
   useEffect(() => { try { localStorage.setItem("vs.npmOpen", JSON.stringify(npmOpen)); } catch {} }, [npmOpen]);
-  useEffect(() => { try { localStorage.setItem("vs.split", JSON.stringify(split)); } catch {} }, [split]);
-  useEffect(() => { try { localStorage.setItem("vs.splitPct", JSON.stringify(splitPct)); } catch {} }, [splitPct]);
+
   useEffect(() => { try { localStorage.setItem("vs.panes", JSON.stringify(panes)); } catch {} }, [panes]);
-  useEffect(() => {
-    if (split && openTabs2.length === 0) {
-      setOpenTabs2([active || "welcome"]);
-      setActive2(active || "welcome");
-    }
-  }, [split, openTabs2, active]);
+  useEffect(() => { try { localStorage.setItem("vs.pinned", JSON.stringify(pinned)); } catch {} }, [pinned]);
+  useEffect(() => { try { localStorage.setItem("vs.splitSizes", JSON.stringify(splitSizes)); } catch {} }, [splitSizes]);
+  useEffect(()=>{ setFocusedPane(f => Math.min(f, Math.max(0, panes.length-1))); }, [panes.length]);
+  useEffect(()=>{ 
+    setSplitSizes((prev) => {
+      const need = Math.max(0, panes.length - 1);
+      if (need === 0) return [];
+      if (prev.length === need) return prev;
+      const eq = 100 / panes.length;
+      return Array.from({length: need}, () => eq);
+    });
+  }, [panes.length]);
 
   // Typing tagline
   useEffect(() => {
@@ -1020,10 +1014,18 @@ export default function VSCodePortfolio() {
     ["Open GitHub Log", "File", () => go("github")],
     ["Open About", "File", () => go("about")],
     ["Open Contact", "File", () => go("contact")],
-    ["Close Active Editor", "File", () => { const p = split?focusedPane:1; const id = p===2?active2:active; if (id) closeTab(id,p); }],
-    ["Close All Editors", "File", () => { closeAllTabs(split?focusedPane:1); }],
-    ["Toggle Primary Side Bar", "View", () => setSideOpen((v) => !v)],
-    ["Toggle Panel", "View", () => setCollapsed((v) => !v)],
+    ["Close Active Editor", "File", () => { const id = panes[focused]?.active; if (id) closeTab(id, focused); }],
+    ["Close All Editors", "File", () => { closeAllTabs(focused); }],
+    ["View: Split Editor Right", "View", () => splitEditor()],
+    ["View: Split Editor Down", "View", () => splitEditor()],
+    ["View: Single Column Editor Layout", "View", () => { setPanes((p)=>[p[0]]); setFocusedPane(0); }],
+    ["View: Two Columns Editor Layout", "View", () => splitEditor(2)],
+    ["View: Three Columns Editor Layout", "View", () => splitEditor(3)],
+    ["View: Two Rows Editor Layout", "View", () => splitEditor(2)],
+    ["View: Three Rows Editor Layout", "View", () => splitEditor(3)],
+    ["View: Grid Editor Layout (2x2)", "View", () => splitEditor(4)],
+    ["View: Toggle Primary Side Bar", "View", () => setSideOpen((v) => !v)],
+    ["View: Toggle Panel", "View", () => setCollapsed((v) => !v)],
     ["Toggle Navigation Arrows", "View", () => { setShowNav((v)=>!v); pushStatus("Navigation arrows toggled"); }],
     ["Toggle Menu Bar", "View", () => { setShowMenuBar((v)=>!v); pushStatus("Menu bar toggled"); }],
     ["Focus Terminal", "Terminal", () => { setCollapsed(false); setPanelTab("terminal"); pushStatus("Terminal focused"); }],
@@ -1057,40 +1059,27 @@ export default function VSCodePortfolio() {
     ["Export Profile...", "Profiles", () => { window.open(SOCIALS.resume, "_blank"); setPicker(null); }],
   ];
 
-  const closeOtherTabs = (id: string, pane: 1|2 = (split?focusedPane:1)) => {
-    if (pane === 2) { setOpenTabs2((prev)=> prev.includes(id)?[id]:prev); setActive2(id); }
-    else { setOpenTabs((prev)=> prev.includes(id)?[id]:prev); setActive(id); }
+  const closeOtherTabs = (id: string, paneNo: number = focused) => {
+    setPanes((prev) => prev.map((p,i)=> i===paneNo ? { tabs:[id], active:id } : p));
     pushStatus("Closed other tabs");
   };
-  const closeTabsToRight = (id: string, pane: 1|2 = (split?focusedPane:1)) => {
-    const fn = (prev: string[], cur: string, setCur:(v:string)=>void) => {
-      const i = prev.indexOf(id);
-      if (i === -1) return prev;
-      const next = prev.slice(0, i + 1);
-      if (!next.includes(cur)) setCur(id);
-      return next;
-    };
-    if (pane === 2) setOpenTabs2((prev)=>fn(prev, active2, setActive2)); else setOpenTabs((prev)=>fn(prev, active, setActive));
+  const closeTabsToRight = (id: string, paneNo: number = focused) => {
+    setPanes((prev) => prev.map((p,i)=>{
+      if (i!==paneNo) return p;
+      const ix = p.tabs.indexOf(id); if (ix<0) return p;
+      const tabs = p.tabs.slice(0, ix+1);
+      return { tabs, active: tabs.includes(p.active) ? p.active : id };
+    }));
     pushStatus("Closed tabs to the right");
   };
-  const closeAllTabs = (pane: 1|2 = (split?focusedPane:1)) => {
-    if (pane === 2) {
-      setOpenTabs2([]); setActive2(""); setSplit(false); setFocusedPane(1);
-    } else {
-      if (splitRef.current) {
-        const rightTabs = tabs2Ref.current;
-        const rightActive = active2Ref.current || rightTabs[0] || "";
-        setOpenTabs(rightTabs.length ? rightTabs : []);
-        setActive(rightActive);
-        setOpenTabs2([]);
-        setActive2("");
-        setSplit(false);
-      } else {
-        setOpenTabs([]);
-        setActive("");
-      }
-      setFocusedPane(1);
-    }
+  const closeAllTabs = (paneNo: number = focused) => {
+    setPanes((prev) => {
+      let next = [...prev];
+      next.splice(paneNo, 1);
+      if (!next.length) next = [{ tabs: ["welcome"], active: "welcome" }];
+      return next;
+    });
+    setFocusedPane(0);
     pushStatus("All editors closed");
   };
 
@@ -1119,7 +1108,7 @@ export default function VSCodePortfolio() {
           {showMenuBar && (
             <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
               {[
-                ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => { const p = split?focusedPane:1; const id = p===2?active2:active; if(id) closeTab(id,p); }], ["Close All Editors", () => closeAllTabs(split?focusedPane:1)], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
+                ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => { const id = panes[focused]?.active; if(id) closeTab(id, focused); }], ["Close All Editors", () => closeAllTabs(focused)], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
                 ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
                 ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
                 ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Toggle Menu Bar", () => setShowMenuBar((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
@@ -1295,7 +1284,7 @@ export default function VSCodePortfolio() {
                   <button
                     key={f.id}
                     className={"f" + (((split && focusedPane===2 ? active2 : active) === f.id) ? " on" : "")}
-                    onClick={() => go(f.id)}
+                    onClick={() => go(f.id, true, focused)}
                   >
                     <FileIcon f={f} />
                     {f.n}
@@ -1412,19 +1401,19 @@ export default function VSCodePortfolio() {
                 <button
                   key={f.id}
                   className={"tab" + (active === f.id ? " on" : "")}
-                  onClick={() => { setFocusedPane(1); go(f.id, true, 1); }}
-                  onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, 1); } }}
-                  onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: 1 }); }}
+                  onClick={() => { setFocusedPane(0); go(f.id, true, 0); }}
+                  onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, 0); } }}
+                  onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: 0 }); }}
                   title={f.n}
                 >
                   <FileIcon f={f} />
-                  <span className="tab-name">{f.n}</span>
+                  <span className="tab-name">{f.n}{pinned[f.id] ? " •" : ""}</span>
                   <span
                     className="x"
                     role="button"
                     aria-label={`Close ${f.n}`}
                     title="Close (Ctrl+W)"
-                    onClick={(e) => { e.stopPropagation(); closeTab(f.id, 1); }}
+                    onClick={(e) => { e.stopPropagation(); closeTab(f.id, 0); }}
                   >
                     ×
                   </span>
@@ -1444,8 +1433,8 @@ export default function VSCodePortfolio() {
                 <div className="ea-menu" role="menu">
                   <button onClick={() => { splitEditorRight(); setEditorMenu(false); }}>Split Editor Right</button>
                   <button onClick={() => { setSplit(false); setFocusedPane(1); setEditorMenu(false); pushStatus("Closed split editor"); }}>Close Split Editor</button>
-                  <button onClick={() => { closeAllTabs(1); setEditorMenu(false); }}>Close All Editors</button>
-                  <button onClick={() => { const keep = active; if(keep) closeOtherTabs(keep, 1); setEditorMenu(false); }}>Close Other Editors</button>
+                  <button onClick={() => { closeAllTabs(0); setEditorMenu(false); }}>Close All Editors</button>
+                  <button onClick={() => { const keep = active; if(keep) closeOtherTabs(keep, 0); setEditorMenu(false); }}>Close Other Editors</button>
                 </div>
               )}
             </div>
@@ -1461,20 +1450,19 @@ export default function VSCodePortfolio() {
         </>
         )}
 
-        <div className={split ? "editor-split" : "editor-single"} style={split ? ({gridTemplateColumns: `${splitPct}% 4px ${100 - splitPct}%`} as CSSProperties) : undefined}>
+        <div className={split ? "editor-split" : "editor-single"} style={split ? ({gridTemplateColumns: (()=>{ const n=panes.length; const sizes = panes.map((_,i)=> splitSizes[i] ?? (100/n)); const total=sizes.reduce((a,b)=>a+b,0)||100; const norm=sizes.map(s=> (s/total)*100); const gaps=Math.max(0,n-1)*4; return norm.map((s,i)=>{ const pane=`minmax(0, calc((100% - ${gaps}px) * ${s/100}))`; return i===norm.length-1 ? pane : `${pane} 4px`; }).join(' '); })()} as CSSProperties) : undefined}>
         {(() => {
-          const renderPanes = split ? [
-            { no: 1 as const, paneIndex: 0, tabs: openTabs, aid: active, afile: file },
-            { no: 2 as const, paneIndex: 1, tabs: openTabs2, aid: active2, afile: file2 },
-          ] : [
-            { no: 1 as const, paneIndex: 0, tabs: openTabs, aid: active, afile: file },
-          ];
+          const renderPanes = panes.map((p, i) => {
+            const aid = p.tabs.includes(p.active) ? p.active : (p.tabs[0] || "");
+            const af = FILES.find((x)=>x.id===aid) ?? FILES[0];
+            return { no: (i+1), paneIndex: i, tabs: p.tabs, aid, afile: af };
+          });
           const out: JSX.Element[] = [];
           renderPanes.forEach((p, idx) => {
-          const paneActive = p.tabs.includes(p.aid) ? p.aid : (p.tabs[0] || "");
-          const paneFile = FILES.find((x)=>x.id===paneActive) ?? p.afile;
+          const paneActive = p.aid;
+          const paneFile = p.afile;
           out.push(
-        <div key={p.no} className={"editor-pane" + ((focusedPane===p.no) ? " focused" : "")} onMouseDown={() => setFocusedPane(p.no)}>
+        <div key={p.paneIndex} className={"editor-pane" + ((focused===p.paneIndex) ? " focused" : "")} onMouseDown={() => setFocusedPane(p.paneIndex)}>
         {split && (
           <>
           <div className="tabs-row pane-tabs-row">
@@ -1486,14 +1474,14 @@ export default function VSCodePortfolio() {
                   <button
                     key={f.id}
                     className={"tab" + (paneActive === f.id ? " on" : "")}
-                    onClick={() => go(f.id, true, p.no)}
-                    onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, p.no); } }}
-                    onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: p.no }); }}
+                    onClick={() => go(f.id, true, p.paneIndex)}
+                    onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(f.id, p.paneIndex); } }}
+                    onContextMenu={(e) => { e.preventDefault(); setTabMenu({ id: f.id, x: e.clientX, y: e.clientY, pane: p.paneIndex }); }}
                     title={f.n}
                   >
                     <FileIcon f={f} />
-                    <span className="tab-name">{f.n}</span>
-                    <span className="x" role="button" aria-label={`Close ${f.n}`} title="Close" onClick={(e) => { e.stopPropagation(); closeTab(f.id, p.no); }}>×</span>
+                    <span className="tab-name">{f.n}{pinned[f.id] ? " •" : ""}</span>
+                    <span className="x" role="button" aria-label={`Close ${f.n}`} title="Close" onClick={(e) => { e.stopPropagation(); closeTab(f.id, p.paneIndex); }}>×</span>
                   </button>
                 );
               })}
@@ -1503,15 +1491,15 @@ export default function VSCodePortfolio() {
                 <Columns2 size={16} strokeWidth={1.6} />
               </button>
               <div className="ea-wrap">
-                <button className="ea-btn" title="More Actions..." aria-label="More Actions" aria-expanded={editorMenu && focusedPane===p.no} onClick={() => { setFocusedPane(p.no); setEditorMenu((v) => focusedPane===p.no ? !v : true); }}>
+                <button className="ea-btn" title="More Actions..." aria-label="More Actions" aria-expanded={editorMenu && focused===p.paneIndex} onClick={() => { setFocusedPane(p.paneIndex); setEditorMenu((v) => focused===p.paneIndex ? !v : true); }}>
                   <MoreHorizontal size={16} strokeWidth={1.6} />
                 </button>
-                {editorMenu && focusedPane===p.no && (
+                {editorMenu && focused===p.paneIndex && (
                   <div className="ea-menu" role="menu">
                     <button onClick={() => { splitEditorRight(); setEditorMenu(false); }}>Split Editor Right</button>
-                    <button onClick={() => { setSplit(false); setFocusedPane(1); setEditorMenu(false); pushStatus("Closed split editor"); }}>Close Split Editor</button>
-                    <button onClick={() => { closeAllTabs(p.no); setEditorMenu(false); }}>Close All Editors</button>
-                    <button onClick={() => { const keep = paneActive; if(keep) closeOtherTabs(keep, p.no); setEditorMenu(false); }}>Close Other Editors</button>
+                    <button onClick={() => { setPanes((prev)=> prev.length>1 ? prev.filter((_,i)=>i!==p.paneIndex) : prev); setFocusedPane(0); setEditorMenu(false); pushStatus("Closed editor group"); }}>Close Editor Group</button>
+                    <button onClick={() => { closeAllTabs(p.paneIndex); setEditorMenu(false); }}>Close All Editors</button>
+                    <button onClick={() => { const keep = paneActive; if(keep) closeOtherTabs(keep, p.paneIndex); setEditorMenu(false); }}>Close Other Editors</button>
                   </div>
                 )}
               </div>
@@ -1965,32 +1953,34 @@ export default function VSCodePortfolio() {
         </div>
         </div>
           );
-          if (split && idx === 0) {
+          if (split && idx < panes.length - 1) {
             out.push(
               <div
-                key="sash"
+                key={"sash" + idx}
                 className="split-sash"
                 title="Drag to resize. Double-click to reset."
                 onMouseDown={(e) => {
                   const wrap = (e.currentTarget.parentElement as HTMLDivElement | null);
                   if (!wrap) return;
-                  splitDrag.current = { startX: e.clientX, startPct: splitPct, wrapW: wrap.getBoundingClientRect().width || 1 };
+                  const rectW = wrap.getBoundingClientRect().width || 1;
+                  const sizes = panes.map((_,i)=> splitSizes[i] ?? (100/panes.length));
+                  splitDrag.current = { idx, startX: e.clientX, sizes, wrapW: rectW };
                   const onMove = (ev: MouseEvent) => {
-                    if (!splitDrag.current) return;
-                    const dx = ev.clientX - splitDrag.current.startX;
-                    const next = (splitDrag.current as any).startPct + (dx / splitDrag.current.wrapW) * 100;
-                    setSplitPct(Math.min(80, Math.max(20, next)));
+                    const d = splitDrag.current; if (!d) return;
+                    const dxPct = ((ev.clientX - d.startX) / d.wrapW) * 100;
+                    const next = [...d.sizes];
+                    const a = d.idx; const b = d.idx + 1;
+                    const total = next[a] + next[b];
+                    const left = Math.min(80, Math.max(20, next[a] + dxPct));
+                    next[a] = left; next[b] = total - left;
+                    setSplitSizes(next);
                   };
-                  const onUp = () => {
-                    splitDrag.current = null;
-                    window.removeEventListener("mousemove", onMove);
-                    window.removeEventListener("mouseup", onUp);
-                  };
-                  window.addEventListener("mousemove", onMove);
-                  window.addEventListener("mouseup", onUp);
+                  const onUp = () => { splitDrag.current = null; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+                  window.addEventListener('mousemove', onMove);
+                  window.addEventListener('mouseup', onUp);
                   e.preventDefault();
                 }}
-                onDoubleClick={() => setSplitPct(50)}
+                onDoubleClick={() => setSplitSizes([])}
               />
             );
           }
@@ -2116,10 +2106,14 @@ export default function VSCodePortfolio() {
         <>
           <div style={{ position: "fixed", inset: 0, zIndex: 69 }} onMouseDown={() => setTabMenu(null)} onContextMenu={(e)=>{e.preventDefault(); setTabMenu(null);}} />
           <div className="cmenu on" style={{ left: tabMenu.x, top: tabMenu.y, zIndex: 70, minWidth: 220 }}>
+            <div onClick={() => { setPinned((p)=>({ ...p, [tabMenu.id]: !p[tabMenu.id] })); pushStatus(pinned[tabMenu.id] ? "Unpinned" : "Pinned"); setTabMenu(null); }}>{pinned[tabMenu.id] ? "Unpin" : "Pin"}</div>
+            <div className="sep" />
             <div onClick={() => { closeTab(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close</div>
             <div onClick={() => { closeOtherTabs(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close Others</div>
             <div onClick={() => { closeTabsToRight(tabMenu.id, tabMenu.pane); setTabMenu(null); }}>Close to the Right</div>
             <div onClick={() => { closeAllTabs(tabMenu.pane); setTabMenu(null); }}>Close All</div>
+            <div className="sep" />
+            <div onClick={() => { splitEditorRight(); setTabMenu(null); }}>Split Right</div>
             <div className="sep" />
             <div onClick={() => { const f = FILES.find(x=>x.id===tabMenu.id); if(f) navigator.clipboard?.writeText(f.n); pushStatus("Copied file name"); setTabMenu(null); }}>Copy File Name</div>
           </div>
