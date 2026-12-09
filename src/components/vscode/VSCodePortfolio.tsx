@@ -3,7 +3,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Settings,
-  CircleUserRound,
   PanelLeft,
   PanelBottom,
   Search,
@@ -14,11 +13,8 @@ import {
   ChevronUp,
   ChevronDown,
   Menu,
-  RefreshCw,
-  ChevronsDownUp,
   Columns2,
   MoreHorizontal,
-  X,
 } from "lucide-react";
 import "../../styles/vscode.css";
 import type { LbState, PFile, ProjectView } from "../../types/vscode";
@@ -42,6 +38,14 @@ import {
   ICON_THEMES,
   KEYS,
 } from "../../data/vscode/portfolio";
+import {
+  PROFILE,
+  TERMINAL,
+  CONTACT,
+  ABOUT,
+  EXPERIENCE,
+  EDUCATION,
+} from "../../data/vscode/content";
 
 const GH_PATH =
   "M9 19c-4 1.500-4-2-6-2m12 4v-3.500c0-1 .1-1.400-.5-2 2.800-.3 5.500-1.400 5.500-6a4.600 4.600 0 0 0-1.300-3.200 4.200 4.200 0 0 0-.1-3.200s-1.100-.3-3.500 1.300a12 12 0 0 0-6.200 0C6.500 2.800 5.400 3.100 5.400 3.100a4.200 4.200 0 0 0-.1 3.200A4.600 4.600 0 0 0 4 9.500c0 4.600 2.700 5.700 5.500 6-.6.600-.6 1.200-.5 2V21";
@@ -464,7 +468,6 @@ export default function VSCodePortfolio() {
   const active = pane0.active;
   const openTabs2 = pane1.tabs;
   const active2 = pane1.active;
-
   const setPaneTabs = (idx: number, up: string[] | ((p: string[]) => string[])) => {
     setPanes((prev) => prev.map((p,i)=> i===idx ? { ...p, tabs: typeof up === 'function' ? (up as any)(p.tabs) : up } : p));
   };
@@ -473,8 +476,6 @@ export default function VSCodePortfolio() {
   };
   const setOpenTabs = (up: string[] | ((p: string[]) => string[])) => setPaneTabs(0, up);
   const setActive = (up: string | ((p: string) => string)) => setPaneActive(0, up);
-  const setOpenTabs2 = (up: string[] | ((p: string[]) => string[])) => setPaneTabs(1, up);
-  const setActive2 = (up: string | ((p: string) => string)) => setPaneActive(1, up);
   const setSplit = (v: boolean | ((p:boolean)=>boolean)) => {
     setPanes((prev) => {
       const want = typeof v === "function" ? (v as any)(prev.length > 1) : v;
@@ -495,14 +496,14 @@ export default function VSCodePortfolio() {
   const [outlineOpen, setOutlineOpen] = useState<boolean>(() => load("vs.outline", true));
   const [timelineOpen, setTimelineOpen] = useState<boolean>(() => load("vs.timeline", true));
   const [showOpenEditors, setShowOpenEditors] = useState<boolean>(() => load("vs.showOpenEditors", false));
-  const [showFolders, setShowFolders] = useState<boolean>(() => load("vs.showFolders", true));
+  const [showFolders] = useState<boolean>(() => load("vs.showFolders", true));
   const [showOutline, setShowOutline] = useState<boolean>(() => load("vs.showOutline", true));
   const [showTimeline, setShowTimeline] = useState<boolean>(() => load("vs.showTimeline", true));
   const [showNpmScripts, setShowNpmScripts] = useState<boolean>(() => load("vs.showNpmScripts", false));
   const [npmOpen, setNpmOpen] = useState<boolean>(() => load("vs.npmOpen", true));
   const [explorerMenu, setExplorerMenu] = useState(false);
   const [dirs, setDirs] = useState<Record<string, boolean>>({});
-  const [out, setOut] = useState<{ t: string; c?: string }[]>([{ t: "Welcome to Justine M. Hilario’s portfolio terminal.", c: "" }, { t: 'Type "help" to see commands, or "ls" to list files.', c: "cm" }]);
+  const [out, setOut] = useState<{ t: string; c?: string }[]>([{ t: TERMINAL.welcome, c: "" }, { t: TERMINAL.hint, c: "cm" }]);
   const [termVal, setTermVal] = useState("");
   const [lb, setLb] = useState<LbState | null>(null);
   const [themeIndex, setThemeIndex] = useState<number>(initTheme);
@@ -529,10 +530,8 @@ export default function VSCodePortfolio() {
 
 
   const file = FILES.find((f) => f.id === active) ?? FILES[0];
-  const file2 = FILES.find((f) => f.id === active2) ?? file;
   const isDark = (THEMES[themeIndex] ?? THEMES[0])[1] !== "light themes";
   const logoSrc = process.env.PUBLIC_URL + (isDark ? "/jmh-logo-light.png" : "/jmh-logo.png");
-  const focusedFile = focusedPane === 2 && split ? file2 : file;
   const splitEditor = (count?: number) => {
     setPanes((prev) => {
       let next = [...prev];
@@ -614,6 +613,7 @@ export default function VSCodePortfolio() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panes, closeTab, focused, split]);
 
   useEffect(() => {
@@ -695,7 +695,7 @@ export default function VSCodePortfolio() {
 
   // Typing tagline
   useEffect(() => {
-    const tw = "Full Stack Developer";
+    const tw = PROFILE.tagline;
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (rm) {
       setTyped(tw);
@@ -1109,7 +1109,7 @@ export default function VSCodePortfolio() {
             <div className="menu" onMouseLeave={() => setTitleMenu(null)} style={{position:'relative',zIndex:50}}>
               {[
                 ["File", [["Open File... (Command Palette)", () => setPicker("commands")], ["Close Editor", () => { const id = panes[focused]?.active; if(id) closeTab(id, focused); }], ["Close All Editors", () => closeAllTabs(focused)], ["Download Resume", () => window.open(SOCIALS.resume, "_blank")]]],
-                ["Edit", [["Copy Email", () => copyText("Email", "JustineMHilario@gmail.com")], ["Copy Phone", () => copyText("Phone", "+63 964 998 8401")], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
+                ["Edit", [["Copy Email", () => copyText("Email", CONTACT.email)], ["Copy Phone", () => copyText("Phone", CONTACT.phone)], ["Copy GitHub URL", () => copyText("GitHub URL", SOCIALS.github)]]],
                 ["Selection", [["Select Welcome", () => go("welcome")], ["Select Projects", () => go("projects")], ["Select Contact", () => go("contact")]]],
                 ["View", [["Command Palette...", () => setPicker("commands")], ["Toggle Primary Side Bar", () => setSideOpen((v)=>!v)], ["Toggle Panel", () => setCollapsed((v)=>!v)], ["Toggle Navigation Arrows", () => setShowNav((v)=>!v)], ["Toggle Menu Bar", () => setShowMenuBar((v)=>!v)], ["Appearance: Color Theme", () => setPicker("theme")]]],
                 ["Go", [["Back", goBack], ["Forward", goForward], ["Go to File...", () => setPicker("commands")]]],
@@ -1183,7 +1183,7 @@ export default function VSCodePortfolio() {
         </div>
         <div className="act-bottom">
           <div className="act-btn act-profile" title="Accounts" role="button" tabIndex={0} aria-label="Accounts">
-            <img className="act-avatar" src={process.env.PUBLIC_URL + "/assets/justinem/IMG_0224.jpg"} alt="Justine M. Hilario" />
+            <img className="act-avatar" src={process.env.PUBLIC_URL + PROFILE.avatar} alt={PROFILE.name} />
           </div>
           <div
             className={"act-btn gear" + (menu ? " active" : "")}
@@ -1530,17 +1530,17 @@ export default function VSCodePortfolio() {
             )}
             {/* WELCOME */}
             <section className={"pane" + (paneActive === "welcome" && p.tabs.includes("welcome") ? " on" : "")} id="welcome">
-              <div className="welcome-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL + "/assets/justinem/background.jpg"})` }} aria-hidden="true" />
+              <div className="welcome-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL + PROFILE.background})` }} aria-hidden="true" />
               <div className="hero welcome-hero">
                 <div>
                   <div className="cm">
                     import {"{ "}
-                    <b>Developer</b>
-                    {" }"} from "@bulacan/ph";
+                    <b>{PROFILE.codeImport.keyword}</b>
+                    {" }"} from "{PROFILE.codeImport.source}";
                   </div>
-                  <div className="cm mt">{"// Hello, World! I’m"}</div>
+                  <div className="cm mt">{PROFILE.greeting}</div>
                   <div className="name name-with-mark">
-                    <span className="name-text">Justine M. Hilario</span>
+                    <span className="name-text">{PROFILE.name}</span>
                   </div>
                   <div className="tp">
                     &lt;<span><b>{typed}</b></span>
@@ -1548,29 +1548,17 @@ export default function VSCodePortfolio() {
                     /&gt;
                   </div>
                   <p className="lead">
-                    <b>Full Stack Developer with 3+ years of hands-on experience in building and maintaining scalable
-                    web applications using React, TypeScript, Laravel, and MySQL. Experienced in end-to-end system development, collaborating with teams and delivering internal and client-facing business systems.
-                    Focused on clean code, performance and continuous learning.</b>
+                    <b>{PROFILE.lead}</b>
                   </p>
                   <div className="stats">
-                    <div className="st">
-                      <b>
-                        <AnimatedNumber value={3} suffix="+" />
-                      </b>
-                      <small>Years of experience</small>
-                    </div>
-                    <div className="st">
-                      <b>
-                        <AnimatedNumber value={5} suffix="" />
-                      </b>
-                      <small>Companies &amp; contracts</small>
-                    </div>
-                    <div className="st">
-                      <b>
-                        <AnimatedNumber value={3} suffix="" />
-                      </b>
-                      <small>Countries served</small>
-                    </div>
+                    {PROFILE.stats.map((s) => (
+                      <div className="st" key={s.label}>
+                        <b>
+                          <AnimatedNumber value={s.value} suffix={s.suffix} />
+                        </b>
+                        <small>{s.label}</small>
+                      </div>
+                    ))}
                   </div>
                   <div className="lbl">START</div>
                   <div className="start">
@@ -1689,7 +1677,7 @@ export default function VSCodePortfolio() {
                 </div>
                 <div className="ml">
                   {GITHUB.months.map((m) => (
-                    <span key={m[0] + m[1]} style={{ left: m[1] * 14 }}>
+                    <span key={m[0] + m[1]} style={{ left: `calc((var(--cal-cell) + var(--cal-gap)) * ${m[1]})` }}>
                       {m[0]}
                     </span>
                   ))}
@@ -1756,153 +1744,81 @@ export default function VSCodePortfolio() {
             {/* ABOUT */}
             <section className={"pane md" + (paneActive === "about" && p.tabs.includes("about") ? " on" : "")} id="about">
               <h1># About me</h1>
-              <div className="q">
-                Full Stack Developer from Bulacan, Philippines, building internal and client-facing
-                business systems end to end.
-              </div>
-              <p>
-                I’ve worked with teams across the Philippines, Papua New Guinea, and Australia,
-                shipping HR, inventory, POS, and document management systems. I care about clean
-                code, performance, and always learning something new.
-              </p>
+              <div className="q">{ABOUT.quote}</div>
+              <p>{ABOUT.paragraph}</p>
               <div className="aboutpics">
                 {ABOUT_IMAGES.map((src) => (
-                  <button key={src} onClick={() => openLb(ABOUT_IMAGES, ABOUT_IMAGES.indexOf(src), "Justine M. Hilario")}>
-                    <img src={src} alt="Justine M. Hilario" loading="lazy" />
+                  <button key={src} onClick={() => openLb(ABOUT_IMAGES, ABOUT_IMAGES.indexOf(src), PROFILE.name)}>
+                    <img src={src} alt={PROFILE.name} loading="lazy" />
                   </button>
                 ))}
               </div>
               <p style={{ font: "13px var(--mono)" }}>
-                <b>**location**</b>: Malolos City, Bulacan, PH
+                <b>**location**</b>: {ABOUT.location}
               </p>
               <h1 style={{ fontSize: 28, margin: "34px 0 4px" }}>## Experience</h1>
               <div className="xp">
-                <div>
-                  <small>
-                    Jan 2026 — Jun 2026
-                    <br />
-                    Remote
-                  </small>
-                  <span>
-                    <b>Contract Web Developer</b>
-                    <em>LATEST</em>
-                    <ul>
-                      <li>Developed DocuManage, an internal Document Management System, using React.</li>
-                      <li>Built GadgetPro, an Inventory POS / Store Management System, using React and Laravel.</li>
-                      <li>Designed inventory modules for stock monitoring, materials handling, and sales reporting.</li>
-                    </ul>
-                  </span>
-                </div>
-                <div>
-                  <small>
-                    Apr 2025 — Jan 2026
-                    <br />
-                    Bangalow Proprietary Limited Company
-                    <br />
-                    Philippines, Papua New Guinea, Australia
-                  </small>
-                  <span>
-                    <b>Junior Programmer</b>
-                    <ul>
-                      <li>Contributed to the development and maintenance of internal and client-facing web applications.</li>
-                      <li>Assisted in implementing features, fixing bugs, and enhancing system performance.</li>
-                      <li>Collaborated with senior developers to meet project requirements and deadlines.</li>
-                      <li>Participated in code reviews and followed best practices for maintainable code.</li>
-                    </ul>
-                  </span>
-                </div>
-                <div>
-                  <small>
-                    Sep 2024 — Mar 2025
-                    <br />
-                    Remote
-                  </small>
-                  <span>
-                    <b>Contract Web Developer</b>
-                    <ul>
-                      <li>Developed an HR Management System from scratch for internal business operations.</li>
-                      <li>Designed and implemented modules including employee records, attendance tracking, and HR workflows.</li>
-                      <li>Built full-stack features using modern web technologies.</li>
-                    </ul>
-                  </span>
-                </div>
-                <div>
-                  <small>
-                    Jun 2023 — Dec 2023
-                    <br />
-                    Lloyd Laboratories, Inc.
-                    <br />
-                    Malolos City, Bulacan
-                  </small>
-                  <span>
-                    <b>Junior Programmer</b>
-                    <ul>
-                      <li>Built and maintained internal web applications for business operations.</li>
-                      <li>Enhanced system features and resolved technical issues efficiently.</li>
-                      <li>Worked closely with the development team to meet project milestones.</li>
-                      <li>Applied coding best practices to ensure maintainable and reliable code.</li>
-                    </ul>
-                  </span>
-                </div>
-                <div>
-                  <small>
-                    Nov 2021 — Jan 2023
-                    <br />
-                    GP Next Solution, Inc.
-                    <br />
-                    Quezon City
-                  </small>
-                  <span>
-                    <b>Software Engineer</b>
-                    <ul>
-                      <li>Designed, developed, and maintained web applications for external clients.</li>
-                      <li>Built reusable and efficient front-end and back-end components.</li>
-                      <li>Collaborated with cross-functional teams on UI, backend logic, and database design.</li>
-                      <li>Ensured system reliability, performance, and code quality.</li>
-                    </ul>
-                  </span>
-                </div>
+                {EXPERIENCE.map((job) => (
+                  <div key={job.role + job.date}>
+                    <small>
+                      {job.date}
+                      {job.place.map((line) => (
+                        <Fragment key={line}>
+                          <br />
+                          {line}
+                        </Fragment>
+                      ))}
+                    </small>
+                    <span>
+                      <b>{job.role}</b>
+                      {job.tag && <em>{job.tag}</em>}
+                      <ul>
+                        {job.bullets.map((b) => (
+                          <li key={b}>{b}</li>
+                        ))}
+                      </ul>
+                    </span>
+                  </div>
+                ))}
               </div>
               <h1 style={{ fontSize: 28, margin: "34px 0 18px" }}>## Education</h1>
               <ul className="ed">
-                <li>
-                  <b>BS in Information System</b>
-                  <small>Bulacan Polytechnic College · 2017 — 2021</small>
-                </li>
-                <li>
-                  <b>Computer Hardware Servicing NC II</b>
-                  <small>Bulacan Polytechnic College · 2014 — 2016</small>
-                </li>
+                {EDUCATION.map((e) => (
+                  <li key={e.title}>
+                    <b>{e.title}</b>
+                    <small>{e.sub}</small>
+                  </li>
+                ))}
               </ul>
             </section>
 
             {/* CONTACT */}
             <section className={"pane" + (paneActive === "contact" && p.tabs.includes("contact") ? " on" : "")} id="contact">
               <div className="cm">
-                #!/usr/bin/env bash
-                <br /># Let’s build something together.
+                {CONTACT.script}
+                <br />{CONTACT.intro}
               </div>
               <h1
                 className="big"
                 style={{ margin: "34px 0 28px", fontSize: "clamp(34px,5vw,56px)" }}
               >
-                Have a project in mind?
+                {CONTACT.heading}
               </h1>
               <a className="row" href={SOCIALS.email}>
                 <svg className="i s" viewBox="0 0 24 24">
                   <path d="M3 5h18v14H3zM3 7l9 7 9-7" />
                 </svg>
                 <span>
-                  <b className="k">EMAIL =</b>"JustineMHilario@gmail.com"
+                  <b className="k">EMAIL =</b>"{CONTACT.email}"
                 </span>
                 <i className="ar">↗</i>
               </a>
-              <a className="row" href="tel:+639649988401">
+              <a className="row" href={CONTACT.phoneHref}>
                 <svg className="i s" viewBox="0 0 24 24">
                   <path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
                 </svg>
                 <span>
-                  <b className="k">PHONE =</b>"+63 964 998 8401"
+                  <b className="k">PHONE =</b>"{CONTACT.phone}"
                 </span>
                 <i className="ar">↗</i>
               </a>
@@ -1912,7 +1828,7 @@ export default function VSCodePortfolio() {
                   <circle cx="12" cy="10" r="2.500" />
                 </svg>
                 <span>
-                  <b className="k">LOCATION =</b>"Malolos City, Bulacan, PH"
+                  <b className="k">LOCATION =</b>"{CONTACT.location}"
                 </span>
               </div>
               <div className="soc">
@@ -1959,13 +1875,13 @@ export default function VSCodePortfolio() {
                 key={"sash" + idx}
                 className="split-sash"
                 title="Drag to resize. Double-click to reset."
-                onMouseDown={(e) => {
+                onPointerDown={(e) => {
                   const wrap = (e.currentTarget.parentElement as HTMLDivElement | null);
                   if (!wrap) return;
                   const rectW = wrap.getBoundingClientRect().width || 1;
                   const sizes = panes.map((_,i)=> splitSizes[i] ?? (100/panes.length));
                   splitDrag.current = { idx, startX: e.clientX, sizes, wrapW: rectW };
-                  const onMove = (ev: MouseEvent) => {
+                  const onMove = (ev: PointerEvent) => {
                     const d = splitDrag.current; if (!d) return;
                     const dxPct = ((ev.clientX - d.startX) / d.wrapW) * 100;
                     const next = [...d.sizes];
@@ -1975,9 +1891,10 @@ export default function VSCodePortfolio() {
                     next[a] = left; next[b] = total - left;
                     setSplitSizes(next);
                   };
-                  const onUp = () => { splitDrag.current = null; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-                  window.addEventListener('mousemove', onMove);
-                  window.addEventListener('mouseup', onUp);
+                  const onUp = () => { splitDrag.current = null; window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                  window.addEventListener('pointercancel', onUp);
                   e.preventDefault();
                 }}
                 onDoubleClick={() => setSplitSizes([])}
